@@ -387,6 +387,28 @@ def _():
             MEL.set_material_instance_scalar_parameter_value(mi, pn, pv)
         EAL.save_loaded_asset(mi); CATT.append(mi)
     REPORT['cattail_variants'] = len(CATT)
+    # bien CAM CAU CA (gen_map1_nofish_sign.py): slot M_Map1_VColor = go (vertex color), M_Map1_NoFishBoard = mat bang (2 mat co chu)
+    sfp, stp = os.path.join(GEN, 'SM_Map1_NoFishSign.fbx'), os.path.join(GEN, 'T_Map1_NoFishSign.png')
+    if os.path.exists(sfp) and os.path.exists(stp):
+        stx = import_file(stp, WD + '/Tex', 'T_Map1_NoFishSign')
+        stx.set_editor_property('srgb', True)                                   # anh mau (khac cac mask khac la linear)
+        stx.set_editor_property('address_x', unreal.TextureAddress.TA_CLAMP); stx.set_editor_property('address_y', unreal.TextureAddress.TA_CLAMP)
+        EAL.save_loaded_asset(stx)
+        bm = new_material('M_Map1_NoFishBoard')
+        bt = node(bm, unreal.MaterialExpressionTextureSample)
+        bt.set_editor_property('texture', stx)
+        bt.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)   # sRGB -> COLOR (LINEAR_COLOR loi bien dich)
+        out(bm, bt, P.MP_BASE_COLOR); out(bm, mul(bm, bt, k1(bm, .3)), P.MP_EMISSIVE_COLOR); out(bm, k1(bm, .8), P.MP_ROUGHNESS)
+        MEL.recompile_material(bm); EAL.save_loaded_asset(bm)
+        sm = import_mesh(sfp, 'SM_Map1_NoFishSign', True)
+        slots = []
+        for i, sl in enumerate(sm.get_editor_property('static_materials')):
+            sn = str(sl.get_editor_property('material_slot_name'))
+            sm.set_material(i, bm if 'Board' in sn else vm); slots.append(sn)
+        if len(slots) < 2:
+            log('NOFISH_SLOTS', slots)                                            # FBX gop slot -> mat bang se mang mau go
+        EAL.save_loaded_asset(sm); MESH['nofish'] = sm
+        REPORT['nofish_slots'] = slots
     # bien chi duong: dia de phang (tam be tong) -> go dat nho len co co (gen_map1_signpost_mound.py)
     mm = new_material('M_Map1_Mound')
     mwp = node(mm, unreal.MaterialExpressionWorldPosition); mxy = mask(mm, mwp, True, True)
@@ -725,6 +747,25 @@ def _():
         n += len(tfs)
     REPORT['bank_instances'] = n
 
+_GSM = []
+def foot_grass(x, y, g0, sk, label, n=14, dense=True):
+    # co Nature3 (4 loai x n cay) quanh chan vat (x, y cm; g0 = mat dat cm). dense: don sat chan r = .18 + rand^1.5 * .9 m
+    if not _GSM:
+        _GSM.extend(m for m in (unreal.load_asset('%s/Mesh/SM_N3_Grass_%s' % (ND, k)) for k in ('03', '05', '06', '07')) if m)
+    tot = 0
+    for gi, gm in enumerate(_GSM):
+        bbz = gm.get_bounding_box().min.z
+        tfs = []
+        for _ in range(n):
+            ang = random.uniform(0, 6.283); s2 = random.uniform(1.6, 2.6)
+            r = (.18 + random.random() ** 1.5 * .9) * sk if dense else random.uniform(.3, 1.4) * sk
+            tfs.append(unreal.Transform(location=unreal.Vector(x + math.cos(ang) * r * M, y + math.sin(ang) * r * M, g0 - .03 * M - bbz * s2),
+                                        rotation=unreal.Rotator(roll=0, pitch=random.uniform(-5, 5), yaw=0.0), scale=unreal.Vector(s2, s2, s2)))
+        a = LIB.spawn_instanced_mesh_actor(gm, tfs, '%s_%d' % (label, gi), TAG, 6000, 8500, False, False)
+        if a: a.set_folder_path('Map1/FootGrass')
+        tot += len(tfs)
+    return tot
+
 # ------------------------------------------------------------------ mau: landscape moi + suong + hau ky
 @step('fix_placement')
 def _():
@@ -754,8 +795,7 @@ def _():
                 c.set_visibility(False); c.set_collision_profile_name('NoCollision')
             a.set_actor_hidden_in_game(True); hidden += 1
     REPORT['raised'] = raised; REPORT['hidden_windmill_platforms'] = hidden
-    # co moc quanh go dat chan bien chi duong (nguoi dung: cho nho len va co co)
-    gsm = [m for m in (unreal.load_asset('%s/Mesh/SM_N3_Grass_%s' % (ND, k)) for k in ('03', '05', '06', '07')) if m]
+    # co moc quanh go dat chan bien chi duong / cot den / dong rom (nguoi dung: co bao quanh, sat chan)
     ns = 0
     for a in actors.get_all_level_actors():
         c = a.get_component_by_class(unreal.StaticMeshComponent)
@@ -764,18 +804,11 @@ def _():
         l = a.get_actor_location(); sk = a.get_actor_scale3d().x
         g0 = land_z(l.x, l.y)
         g0 = l.z if g0 is None else g0
-        for gi, gm in enumerate(gsm):
-            bbz = gm.get_bounding_box().min.z
-            tfs = []
-            for _ in range(8):
-                ang = random.uniform(0, 6.283); r = random.uniform(.3, 1.4) * sk; s2 = random.uniform(1.6, 2.6)
-                hh = 0.0                                           # da xoa nen: co moc thang tu mat dat
-                tfs.append(unreal.Transform(location=unreal.Vector(l.x + math.cos(ang) * r * M, l.y + math.sin(ang) * r * M, g0 + (hh - .03) * M - bbz * s2),
-                                            rotation=unreal.Rotator(roll=0, pitch=random.uniform(-5, 5), yaw=0.0), scale=unreal.Vector(s2, s2, s2)))
-            LIB.spawn_instanced_mesh_actor(gm, tfs, 'Signpost_Grass_%s_%d' % (a.get_actor_label(), gi), TAG, 6000, 8500, False, False)
-            ns += len(tfs)
+        dense = c.static_mesh.get_name() != 'SM_Haystack_Hana'               # dong rom to: giu vanh rong nhu cu
+        ns += foot_grass(l.x, l.y, g0, sk, 'Signpost_Grass_%s' % a.get_actor_label(), 14 if dense else 8, dense)
     REPORT['signpost_grass'] = ns
 
+SIGNS = []                                               # bien CAM CAU CA (m) -> tree_scatter khong trong cay de len
 @step('pond_life')
 def _():
     # theo anh mau nguoi dung: la sen + hoa sen tren ho / mep song, cot go duoi nuoc (chim boi ca dau), co nen ngau nhien doc bo
@@ -827,28 +860,67 @@ def _():
         i = rnd.randrange(4, len(RIV) - 4); x, y, hw = RIV[i]
         dx, dy = RIV[i + 1][0] - x, RIV[i + 1][1] - y; ln = math.hypot(dx, dy) or 1
         side = rnd.choice((-1, 1)); posts.append((x - dy / ln * side * hw * .78, y + dx / ln * side * hw * .78))
+    # vat can tranh (m): cau (cot / co nen khong moc giua gam cau), ben cau (bien CAM CAU CA khong dung canh ben)
+    def boxes(key):
+        bx = []
+        for a in actors.get_all_level_actors():
+            if key in a.get_actor_label().lower() and TAG not in [str(t) for t in a.tags]:
+                o, e = a.get_actor_bounds(False)
+                if max(e.x, e.y) > 50: bx.append((o.x / M, o.y / M, max(e.x, e.y) / M))
+        return bx
+    BRIDGE, DOCK = boxes('bridge'), boxes('dock')
+    def near(bx, x, y, pad): return any(math.hypot(x - ox, y - oy) < r + pad for ox, oy, r in bx)
+    def rpt(i, off):                                     # diem lech `off` (m, + = ben trai) so voi tim song tai RIV[i]
+        x, y, hw = RIV[i]; j = min(i + 1, len(RIV) - 1); dx, dy = RIV[j][0] - x, RIV[j][1] - y; ln = math.hypot(dx, dy) or 1
+        return x - dy / ln * off, y + dx / ln * off, -dy / ln, dx / ln
+    # GIUA song cung co cot (nguoi dung): ~6 cot lech 0-0.45 hw so voi tim, cach nhau >= 18 m
+    mid = []
+    for _t in range(300):
+        if len(mid) >= 6: break
+        i = rnd.randrange(6, len(RIV) - 6); hw = RIV[i][2]
+        px, py, _nx, _ny = rpt(i, rnd.uniform(-.45, .45) * hw)
+        if near(BRIDGE, px, py, 6) or near(DOCK, px, py, 6) or any(math.hypot(px - qx, py - qy) < 18 for qx, qy in mid): continue
+        if water_ok(px, py, .15): mid.append((px, py))
+    posts += mid
     sm = MESH.get('SM_Map1_WaterPost')
     for k, (px, py) in enumerate(posts):
         if not sm: break
-        a = actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(px * M, py * M, (WZ - .2 + rnd.uniform(-.15, .2)) * M),
+        # cot 2.6 m (local -1.4 .. +1.2): giu dinh ~1 m tren mat nuoc, keo dai Z cho chan cam xuong DAY (nuoc trong, khong de cot lo lung)
+        top = WZ + 1.0 + rnd.uniform(-.15, .2)
+        g = land_z(px * M, py * M); bot = (g / M - .15) if g is not None else top - 2.6
+        sz = max(1.0, (top - bot) / 2.6)
+        a = actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(px * M, py * M, (top - 1.2 * sz) * M),
                                           unreal.Rotator(roll=rnd.uniform(-4, 4), pitch=rnd.uniform(-4, 4), yaw=rnd.uniform(0, 360)))
-        a.static_mesh_component.set_static_mesh(sm)
+        a.static_mesh_component.set_static_mesh(sm); a.set_actor_scale3d(unreal.Vector(1, 1, sz))
         a.set_actor_label('Pond_Post%02d' % k); a.tags = [unreal.Name(TAG), unreal.Name('HanaPerch')]; a.set_folder_path('Map1/PondLife')
-    # co nen: quanh cot + khom ngau nhien doc bo song / mep ho (nguoi dung: khong chi duoi cot)
+    # co nen: quanh cot + khom ngau nhien doc bo song / mep ho + giua song / giua ho (nguoi dung)
     if CATT and MESH.get('cattail'):
-        spots = [(px, py, 3, 1.0) for px, py in posts]
+        spots = [(px, py, 7, .12, .85) for px, py in posts]                # ~7 the sat chan moi cot
         for _ in range(90):
-            i = rnd.randrange(0, len(RIV) - 1); x, y, hw = RIV[i]
-            dx, dy = RIV[i + 1][0] - x, RIV[i + 1][1] - y; ln = math.hypot(dx, dy) or 1
-            side = rnd.choice((-1, 1)); k2 = rnd.uniform(.85, 1.08)
-            spots.append((x - dy / ln * side * hw * k2, y + dx / ln * side * hw * k2, rnd.randint(2, 6), 1.3))
+            i = rnd.randrange(0, len(RIV) - 1); hw = RIV[i][2]
+            x, y, _nx, _ny = rpt(i, rnd.choice((-1, 1)) * hw * rnd.uniform(.85, 1.08))
+            spots.append((x, y, rnd.randint(2, 6), .25, 1.3))
         for _ in range(30):
             ang = rnd.uniform(0, 6.283); e = rnd.uniform(.93, 1.08)
-            spots.append((LCX + math.cos(ang) * LRX * e, LCY + math.sin(ang) * LRY * e, rnd.randint(2, 6), 1.3))
+            spots.append((LCX + math.cos(ang) * LRX * e, LCY + math.sin(ang) * LRY * e, rnd.randint(2, 6), .25, 1.3))
+        nmr = nml = 0
+        for _t in range(200):                                              # ~25 khom giua song (lech +-0.6 hw)
+            if nmr >= 25: break
+            i = rnd.randrange(6, len(RIV) - 6); hw = RIV[i][2]
+            x, y, _nx, _ny = rpt(i, rnd.uniform(-.6, .6) * hw)
+            if near(BRIDGE, x, y, 4) or near(DOCK, x, y, 4) or not water_ok(x, y, .1): continue
+            spots.append((x, y, rnd.randint(3, 6), .15, 1.0)); nmr += 1
+        for _t in range(200):                                              # ~20 khom giua ho (e .35-.85)
+            if nml >= 20: break
+            ang = rnd.uniform(0, 6.283); e = rnd.uniform(.35, .85)
+            x, y = LCX + math.cos(ang) * LRX * e, LCY + math.sin(ang) * LRY * e
+            if near(DOCK, x, y, 4) or not water_ok(x, y, .1): continue
+            spots.append((x, y, rnd.randint(3, 6), .15, 1.0)); nml += 1
+        REPORT['cattail_mid_river'] = nmr; REPORT['cattail_mid_lake'] = nml
         per = [[] for _ in CATT]
-        for sx, sy, n, rr in spots:
+        for sx, sy, n, r0, rr in spots:
             for _ in range(n):
-                a2 = rnd.uniform(0, 6.283); r = rnd.uniform(.25, rr)
+                a2 = rnd.uniform(0, 6.283); r = rnd.uniform(r0, rr)
                 x, y = sx + math.cos(a2) * r, sy + math.sin(a2) * r
                 g = land_z(x * M, y * M); z = max((g / M) if g is not None else WZ, WZ - .6) - .05
                 s = rnd.uniform(1.1, 1.9)
@@ -862,7 +934,68 @@ def _():
                 if hc: hc.set_material(0, CATT[vi])
             nc += len(tfs)
         REPORT['cattails'] = nc
-    REPORT['lily_pads'] = len(pads); REPORT['lotus'] = len(lotus); REPORT['posts'] = len(posts)
+    REPORT['lily_pads'] = len(pads); REPORT['lotus'] = len(lotus); REPORT['posts'] = len(posts); REPORT['posts_mid_river'] = len(mid)
+    # bien CAM CAU CA (nguoi dung): 3 bo song + 2 bo ho, tren dat kho, mat bang song song huong ra nuoc, co day quanh chan
+    sm = MESH.get('nofish')
+    if not sm:
+        REPORT['nofish_signs'] = 'NO_MESH'; return
+    def top_is_land(x, y):                               # vat dau tien tu tren xuong la landscape (khong dung tren nha / cau / hang rao)
+        hit = unreal.SystemLibrary.line_trace_single_for_objects(_W2, unreal.Vector(x * M, y * M, 30000), unreal.Vector(x * M, y * M, -30000),
+            [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY1], True, [], unreal.DrawDebugTrace.NONE, True)
+        ha = [v for v in hit.to_tuple() if isinstance(v, unreal.Actor)] if hit else []
+        return bool(ha) and ha[0].get_class().get_name().startswith('Landscape')
+    def bank_ok(x, y):
+        g = land_z(x * M, y * M)
+        if g is None or not ((WZ + .15) * M < g < (WZ + 3.0) * M): return None      # dat kho, khong tren vach cao
+        zs = [land_z((x + ox) * M, (y + oy) * M) for ox, oy in ((.7, 0), (-.7, 0), (0, .7), (0, -.7))]
+        if any(z is None for z in zs) or max(zs + [g]) - min(zs + [g]) > 45: return None   # doc qua
+        if not all(top_is_land(x + ox, y + oy) for ox, oy in ((0, 0), (.8, 0), (-.8, 0), (0, .8), (0, -.8))): return None
+        return g
+    cand = []                                            # (x, y, huong ra nuoc dx, dy, 'river'|'lake')
+    for i in range(8, len(RIV) - 8, 2):
+        hw = RIV[i][2]
+        for side in (-1, 1):
+            for kk in (1.25, 1.45, 1.7):
+                x, y, nx, ny = rpt(i, side * hw * kk); cand.append((x, y, -nx * side, -ny * side, 'river'))
+    for k in range(72):
+        ang = k * 6.283 / 72
+        for e in (1.0, 1.06, 1.12, 1.25):
+            x, y = LCX + math.cos(ang) * LRX * e, LCY + math.sin(ang) * LRY * e
+            d = math.hypot(LCX - x, LCY - y) or 1; cand.append((x, y, (LCX - x) / d, (LCY - y) / d, 'lake'))
+    rnd.shuffle(cand)
+    want = {'river': 3, 'lake': 2}; signs = []
+    for pas in (0, 1):                                   # vong 2: ben nao thieu cho thi bu sang ben kia (tong 5 bien)
+        for x, y, dx, dy, kind in cand:
+            if len(signs) >= 5: break
+            if pas == 0 and want[kind] <= 0: continue
+            if near(BRIDGE, x, y, 10) or near(DOCK, x, y, 20) or any(math.hypot(x - s[0], y - s[1]) < 45 for s in signs): continue
+            if not any(water_ok(x + dx * t, y + dy * t, 0.0) for t in (1.0, 2.0, 3.0, 4.0)): continue      # sat mep nuoc (<= 4 m)
+            g = bank_ok(x, y)
+            if g is None: continue
+            signs.append((x, y, g, dx, dy, kind)); want[kind] -= 1
+    views = []
+    for k, (x, y, g, dx, dy, kind) in enumerate(signs):
+        yaw = math.degrees(math.atan2(dy, dx)) - 90.0 + rnd.uniform(-8, 8)    # truc Y cua mesh (phap tuyen mat bang) = huong ra nuoc
+        s = rnd.uniform(1.0, 1.12)
+        a = actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(x * M, y * M, g - 4.0),
+                                          unreal.Rotator(roll=rnd.uniform(-2, 2), pitch=rnd.uniform(-2, 2), yaw=yaw))
+        a.static_mesh_component.set_static_mesh(sm); a.set_actor_scale3d(unreal.Vector(s, s, s))
+        a.set_actor_label('NoFishSign_%02d_%s' % (k, kind)); a.tags = [unreal.Name(TAG), unreal.Name('HanaNoFish')]; a.set_folder_path('Map1/NoFishSigns')
+        foot_grass(x * M, y * M, g, s, 'NoFishSign_Grass_%02d' % k, 14, True)
+        SIGNS.append((x, y))
+        # anh kiem tra: dung tren bo, sau bien 6 m, nhin qua bien ra mat nuoc
+        cx, cy = x - dx * 6.0, y - dy * 6.0; cg = land_z(cx * M, cy * M)
+        cz = max(g, cg if cg is not None else g) / M + 2.2                     # bo doc len: camera khong chui vao dat
+        views.append(('07_nofish_sign_%02d' % k, (cx, cy, cz), (x + dx * 2.0, y + dy * 2.0, g / M + 1.0), 60, None, 'day'))
+    if mid:
+        px, py = mid[0]
+        views.append(('08_mid_river_post', (px + 7.0, py - 7.0, WZ + 4.0), (px, py, WZ + .4), 58, None, 'day'))
+    REPORT['nofish_signs'] = [(round(x, 1), round(y, 1), kind) for x, y, _g, _dx, _dy, kind in signs]
+    try:
+        os.makedirs(os.path.join(PROJ, 'Saved/map1/stage5'), exist_ok=True)
+        json.dump(views, open(os.path.join(PROJ, 'Saved/map1/stage5/extra_shots.json'), 'w'))   # ue_map1_capture.py chup them
+    except Exception as ex:
+        log('extra_shots', ex)
 
 @step('tree_scatter')
 def _():
@@ -884,6 +1017,7 @@ def _():
         for x, y, z, yaw, s in data.get('Tree_' + sp, []):
             X, Y = x * M, y * M
             if any(x0 < X < x1 and y0 < Y < y1 for x0, y0, x1, y1 in foot): continue
+            if any(math.hypot(x - sx, y - sy) < 3.0 for sx, sy in SIGNS): continue
             g = land_z(X, Y)
             zz = (g if g is not None else z * M) - 15
             tfs.append(unreal.Transform(location=unreal.Vector(X, Y, zz), rotation=unreal.Rotator(roll=0, pitch=0, yaw=yaw),

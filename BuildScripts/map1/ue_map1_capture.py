@@ -3,7 +3,7 @@ Chay: UnrealEditor <uproject> -ExecutePythonScript=<file nay> -unattended -nospl
 Bien moi truong MAP1_REBUILD=1 -> chay lai ue_map1_stage1.py truoc khi chup.
 Editor tu thoat khi xong (log 'MAP1CAP_DONE').
 """
-import math, os, time, runpy
+import json, math, os, time, runpy
 import unreal
 
 PROJ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
@@ -88,6 +88,12 @@ if STAGE == '4' and os.environ.get('MAP1_S4') == '1':
 if STAGE == '5' and os.environ.get('MAP1_S5') == '1':
     log('run stage5')
     runpy.run_path(os.path.join(PROJ, 'BuildScripts/map1/ue_map1_stage5.py'), run_name='__main__')
+if STAGE == '5':                       # anh them do stage5 ghi: bien CAM CAU CA, cot giua song (vi tri ngau nhien theo lan chay)
+    try:
+        with open(os.path.join(OUT, 'extra_shots.json')) as f:
+            SHOTS += [tuple(tuple(v) if isinstance(v, list) else v for v in s) for s in json.load(f)]
+    except Exception as ex:
+        log('no extra_shots %s' % ex)
 
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 
