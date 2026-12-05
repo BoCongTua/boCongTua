@@ -1,0 +1,27 @@
+# QUALITY_REVIEW
+
+## Day01 — "Ngôi nhà nhỏ trong thung lũng" — render: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamC_final.png`
+Chấm dựa trên render thật 1920×1080 (EEVEE 16 samples + compositor). Không tự chấm cao khi chưa có bằng chứng.
+
+| Tiêu chí | Điểm | Bằng chứng / lý do |
+|---|---|---|
+| Composition (20) | **16** | Nhà là tiêu điểm rõ, cây Map1 làm khung trái, đường + hàng rào dẫn mắt từ góc phải dưới. Trừ: đỉnh núi tuyết chạm mép trên (tangent), thân cây FG cạnh tranh với nhà, trời quá ít. |
+| Lighting (15) | **11** | Toon step + bóng lạnh/sáng ấm, bóng mây chạy trên đồi tạo chiều sâu. Trừ: ánh trưa khá phẳng, thiếu rim/bounce ấm trên tường nhà, chưa có điểm sáng nhấn (cửa sổ/đèn). |
+| Color (10) | **8** | Palette vàng-lục Grass V2 thống nhất, fog xanh lam tách lớp xa. Trừ: đồi giữa hơi bệt một màu vàng-lục. |
+| Modeling (15) | **10** | Nhà/props từ Asset Library (DreamWorld_Hana) + cây Map1; hàng rào, dây phơi, địa hình là procedural. Trừ: không có model Tripo (API 401), ghế đá đọc như hộp xám, chưa có chi tiết tự model mới. |
+| Shader (15) | **12** | NPR_Surface, Grass V2 (wind/tilt/collage/shared Grass Color), lá xoay camera + ball normal, fog, Kuwahara. Trừ: cỏ ở trung cảnh thành chấm nhỏ, lá cây xa không có gió. |
+| Storytelling (10) | **8** | Dây phơi, giếng, hòm thư, biển chỉ đường, đống rơm, chậu hoa → "có người sống". Trừ: chưa có dấu vết hành động (xe cút kít, cửa mở, khói bếp). |
+| NPR style (10) | **8** | Đọc như nền anime vẽ tay (đặc biệt tán cây). Trừ: thiếu line art nhẹ ở kiến trúc. |
+| Optimization (5) | **4** | Mesh cây linked data, cỏ giảm theo khoảng cách camera (Max Distance 60 m), render 2m37s CPU (llvmpipe, không GPU). |
+| **Tổng** | **77 / 100** | **Chưa đạt mục tiêu 80** — ghi nhận thật. |
+
+## Vòng cải thiện đã làm (có render chứng minh, `08_breakdown/BD_iteration_v2_to_v3.png`)
+1. v1 → v2: thay cây procedural bằng **Map1 trees**, thay cỏ bằng **Grass V2**, đồi/núi thấp lại.
+2. v2 → v3: lá **xoay về camera**; rừng xa bằng Map1 (bỏ blob như vách đá); bỏ đĩa cỏ dưới props (seam xanh nhạt); tăng mật độ cỏ, giảm hoa; cam C 75 → 62 mm + shift để thấy trời.
+3. Bug cỏ: profile Y → edge-on (dot 0.004) → sửa về X (dot 0.976); Curve to Mesh Scale ghi đè radius → nối Radius field.
+
+## Để lên ≥ 80 (Day01 v002, ưu tiên)
+- Hạ shift để đỉnh núi không chạm mép, hoặc tăng shift cho đỉnh lọt hẳn + 1 đám mây lớn.
+- Thêm khói bếp (volume card) + cửa sổ ấm → điểm nhấn kể chuyện + ánh sáng.
+- Đổi ghế đá thành prop rõ hơn; thêm xe cút kít/giỏ rau cạnh đường.
+- Line art (Line Art modifier/Freestyle mảnh) cho nhà.

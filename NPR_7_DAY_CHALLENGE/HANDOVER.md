@@ -1,0 +1,22 @@
+# HANDOVER (cho Codex / ChatGPT / phiên Claude sau)
+
+## Chạy lại Day01 (headless, không cần mở Blender UI)
+```
+cd NPR_7_DAY_CHALLENGE/DAY_01_COMPOSITION/05_blender
+python build_day01.py --cam C --res 1920 --samples 16 --comp 1 --save DAY01_ValleyHouse_v001.blend --out ../07_render/final/x.png
+```
+- `--cam A|B|C`, `--grass 1.0` (hệ số mật độ cỏ), `--comp 0|1`, `--norender`, `--frame N` (gió theo scene time).
+- Python: bpy 5.3.0 (PyPI wheel). Mở file .blend bằng Blender ≥ 5.0.
+- Script idempotent: dựng toàn bộ scene từ asset gốc → **không bao giờ ghi đè file asset gốc** (append, rồi lưu file .blend mới).
+
+## Cấu trúc scene
+`01_Terrain` · `02_Architecture` · `03_Props_Story` · `04_Vegetation` (Map1 trees, bushes, GN_GrassV2, GN_Wildflowers, GN_FarForest) · `05_Sky_Background` · `06_Light_Camera` (Sun_Key + CAM_A/B/C) · `99_Instance_Sources` (ẩn: nguồn FBX Map1, hoa, cây xa)
+
+## Thư viện dùng chung
+`SHADER_LIBRARY/npr_lib.py` — mọi node group/material được tạo bằng code, đọc docstring từng hàm.
+Skill notes: `MASTER_SKILLS/SKILL_GrassV2_CoDai.md`, `MASTER_SKILLS/SKILL_LeafFaceCamera_Map1.md`.
+
+## Blocker đang mở
+- Tripo API 401 → xem TRIPO_TASKS.md.
+- Grass V2 .blend gốc (16.7 MB) không tải được qua connector → đang dùng bản rebuild. Nếu user muốn đối chiếu bản gốc: chia nhỏ/nén < 10 MB rồi đưa lên Drive.
+- Pinterest không truy cập được từ cloud.
