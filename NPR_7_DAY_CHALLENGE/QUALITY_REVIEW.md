@@ -3,7 +3,7 @@
 ## Day01 v003 — beauty pass "hoàng hôn" (feedback: "chưa đủ đẹp ý là cảnh" + ảnh cảnh mong muốn)
 Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_final_v003.png` (hero, CAM_D) · phụ: `..._CamC_sunset_v003.png`
 So sánh: `08_breakdown/BD_v002noon_vs_v003sunset_CamC.png`, `BD_beautypass_iterations_CamD.png`, `BD_sunset_lighting_fixes_CamC.png`
-Đích: render "Sunset" trong tài liệu khoá Tawan Sunflower (Coloso) user đưa — chỉ dùng làm tham chiếu thị giác (xem `DAY_01_COMPOSITION/02_reference/TARGET_LOOK_v003.md`).
+Đích: render "Sunset" trong tài liệu khoá Tawan Sunflower (Coloso) user đưa — chỉ dùng làm tham chiếu thị giác.
 
 | Tiêu chí | v002 | v003 | Bằng chứng / lý do |
 |---|---|---|---|
