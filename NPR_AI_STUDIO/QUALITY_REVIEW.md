@@ -5,6 +5,7 @@ Thang điểm 100: Composition 20 · Lighting 15 · Color 10 · Modeling 15 · S
 
 | Ngày | Phiên bản | Điểm | Còn thiếu (giao bộ phận nào) |
 |---|---|---|---|
+| D2 | v001 | **88** | Shader 13/15: atlas ~40 px/m → **Claude** tách trim sheet (D6/D7). Modeling 13/15: đạo cụ primitive → **Tripo** khi có key / Claude. Lighting 13/15: chưa bounce → **Claude** (D5). Concept chưa có → **Art Dept** |
 | D1 | v003g | **92** | Modeling 12/15: nhà là asset thư viện → **Tripo/Claude** dựng hero model (D2). Shader 14/15: chưa có outline → **Claude** (D2). Lighting 14/15: chưa có bounce → **Claude** (D5). Color 9/10: mây hơi tím → **Art Dept** duyệt màu |
 
 ## Deliverables mục 8 — Day 01

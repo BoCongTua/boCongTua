@@ -16,7 +16,9 @@ Pipeline (Claude-written, all steps run headless in Blender 5.3 bpy):
   6. save SM_MillBakery.blend + FBX + JSON report (tris, verts, UV islands, texel density)
 Never touches the source scripts or Day01 files.
 """
-import argparse, json, math, os, sys
+import argparse, json, math, os, sys, time
+T0 = time.time()
+def step(msg): print('STEP %6.1fs %s' % (time.time() - T0, msg), flush=True)
 import bpy, bmesh
 from mathutils import Matrix
 
@@ -40,6 +42,7 @@ import mill_kit as MK
 root = MK.build(L, C, (0, 0, 0), 0.0, outline=False, smoke=False)
 bpy.context.view_layer.update()
 
+step('built mill')
 # ---------------------------------------------------------------- 2 freeze to world-space meshes
 dg = bpy.context.evaluated_depsgraph_get()
 parts = [o for o in C.objects if o.type == 'MESH']
@@ -51,6 +54,7 @@ for ob in parts:
     if mw.determinant() < 0: me.flip_normals()
 # glass uses Generated coords = each pane's own bounding box; the bake runs before the join, so every pane keeps its gradient
 
+step('frozen')
 # ---------------------------------------------------------------- 3 albedo -> emission
 GLASS = 'NPR_Mill_Glass'
 def albedo_emission(m):
@@ -71,6 +75,7 @@ for m in mats:
     elif albedo_emission(m): report['materials_baked'].append(m.name)
     else: report['materials_kept'].append(m.name)
 
+step('albedo rewired')
 # ---------------------------------------------------------------- 4 shared UV atlas
 #    only painted faces get atlas area; flat-colour faces (flowers, iron, bread, cat, awning ...) point at one swatch texel
 SW = 0.03                                   # swatch strip: top 3 % of the atlas, cells SW x SW
@@ -78,7 +83,12 @@ def is_flat_face(o, p):
     m = o.material_slots[p.material_index].material if o.material_slots else None
     return bool(m and m.name in FLAT)
 for o in parts:
-    if not o.data.uv_layers: o.data.uv_layers.new(name='UV_Atlas')
+    # exactly one UV layer called 'UVMap' on every part: join() merges UV layers BY NAME, a part whose only layer has
+    # another name would end up with zero UVs in the joined mesh (bug seen in bake 2: roof sampled one texel)
+    uvs = o.data.uv_layers
+    while len(uvs) > 1: uvs.remove(uvs[-1])
+    if not uvs: uvs.new(name='UVMap')
+    uvs[0].name = 'UVMap'; uvs.active = uvs[0]
     for p in o.data.polygons: p.select = not is_flat_face(o, p)
 for o in scene.objects: o.select_set(o in parts)
 bpy.context.view_layer.objects.active = parts[0]
@@ -100,6 +110,7 @@ for o in parts:
             for li in p.loop_indices: uvd[li].uv = uvd[li].uv * (1.0 - SW)
 report['palette_swatches'] = sorted(FLAT)
 
+step('uv done')
 # ---------------------------------------------------------------- 5 bake
 img = bpy.data.images.new('T_MillBakery_BaseColor', args.res, args.res, alpha=False)
 img.colorspace_settings.name = 'sRGB'
@@ -122,6 +133,7 @@ for n, i in CELL.items():      # byte image: pixels are the stored (sRGB) values
 img.pixels.foreach_set(px.ravel())
 img.filepath_raw = os.path.join(OUT, 'T_MillBakery_BaseColor.png'); img.file_format = 'PNG'; img.save()
 
+step('baked + saved png')
 # ---------------------------------------------------------------- 5b join + game materials
 glass_faces = {}
 for o in parts:
@@ -149,7 +161,8 @@ mb, mg = game_mat('M_MillBakery_Baked', False), game_mat('M_MillBakery_Glass', T
 outl = bpy.data.materials['NPR_Outline']
 me.materials.clear(); me.materials.append(mb); me.materials.append(mg); me.materials.append(outl)
 for p, gl in zip(me.polygons, is_glass): p.material_index = 1 if gl else 0
-sm.data.uv_layers.active.name = 'UV_Atlas'
+assert len(me.uv_layers) == 1, 'joined mesh has %d UV layers' % len(me.uv_layers)
+me.uv_layers[0].name = 'UV_Atlas'
 
 # stats
 bm = bmesh.new(); bm.from_mesh(me)

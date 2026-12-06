@@ -2,7 +2,7 @@
 | Ngày | Thư mục sản xuất | Báo cáo |
 |---|---|---|
 | D1 | `NPR_7_DAY_CHALLENGE/DAY_01_COMPOSITION/` | `REPORT_DAY01.md` |
-| D2 | `NPR_7_DAY_CHALLENGE/DAY_02_ARCHITECTURE/` | chưa bắt đầu |
+| D2 | `NPR_7_DAY_CHALLENGE/DAY_02_ARCHITECTURE/` | ✅ v001 (88), báo cáo `REPORT_DAY02.md` |
 | D3 | `NPR_7_DAY_CHALLENGE/DAY_03_NATURE/` | — |
 | D4 | `NPR_7_DAY_CHALLENGE/DAY_04_WATER/` | — |
 | D5 | `NPR_7_DAY_CHALLENGE/DAY_05_LIGHTING/` | — |

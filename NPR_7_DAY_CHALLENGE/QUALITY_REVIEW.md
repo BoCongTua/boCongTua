@@ -1,5 +1,34 @@
 # QUALITY_REVIEW
 
+## Day02 v001 — "Watermill bakery by the stream" (kiến trúc fantasy + vật liệu vẽ tay)
+Final:
+- `DAY_02_ARCHITECTURE/07_render/final/DAY02_WatermillBakery_HERO_v001.png`, `_SIDE_v001.png`: asset đã bake (game-ready).
+- `_CLOSE_v001.png`: material procedural, vì atlas chỉ ~40 px/m, không đủ cho khoảng cách 8 m.
+
+Breakdown:
+- `08_breakdown/BD_D2_shader_passes_HERO.png` (wire / base / light / beauty)
+- `BD_D2_procedural_vs_baked_CLOSE.png`
+- `BD_D2_outline_selfshadow_fix_HERO.png`
+
+| Tiêu chí | Điểm | Lý do |
+|---|---|---|
+| Composition (20) | 18 | Silhouette mái đỏ trên trời xanh và vòng bánh xe đọc rõ; cây trái và bụi phải đóng khung. Trừ: lan can cầu tiền cảnh trái là khối xám nặng, nhà nằm gần giữa khung |
+| Lighting (15) | 13 | Nắng sáng ấm, bóng đổ sắc (mái che, bồn hoa, tử đằng) sau khi sửa lỗi hull tự đổ bóng. Trừ: không có bounce/GI; mặt bóng của nhà ở HERO ít thấy |
+| Color (10) | 9 | Vữa kem, ngói đất nung, cửa teal bù màu, tử đằng tím nhấn. Trừ: cỏ hơi bão hoà so với nhà |
+| Modeling (15) | 13 | Hero building tự dựng hoàn toàn: mái võng, tầng trên nhô ra, đầu hồi chéo, bánh xe 18 cánh. Trừ: bao bột và ổ bánh là primitive đơn giản, tử đằng là icosphere thô, nước máng gần như không thấy |
+| Shader (15) | 13 | Painterly (nét cọ, ngói, rêu, gạch lộ), kính vẽ gradient, outline hull, bake ra atlas. Trừ: texel density atlas thấp; outline độ dày cố định, chưa có viền trong |
+| Storytelling (10) | 9 | Tiệm bánh + cối xay: khói lò, ổ bánh trên bậu, mèo, biển hiệu, bao bột, suối quay bánh xe. Trừ: chưa có dấu hiệu người đang làm việc (cửa mở, khay bánh) |
+| NPR style (10) | 9 | Đúng chất anime BG ban ngày. Trừ: mép mái và ván gió chưa có nét vẽ tay |
+| Optimization (5) | 4 | 1 mesh 32.5k tris, 2 material, 1 texture 2048, FBX. Trừ: bake 6 phút do 418 object; atlas phí diện tích |
+| **Tổng** | **88** | Đạt mục tiêu ≥ 80 |
+
+**Để lên 90+:**
+1. Atlas tách tường/mái tileable + trim sheet (512 px/m).
+2. Viền trong bằng Line Art hoặc vẽ vào texture.
+3. Đạo cụ bánh/bao bột dựng chi tiết hơn.
+4. Nước máng + thác nhỏ ở bánh xe (D4).
+5. Bounce light (D5).
+
 ## Day01 v003g — feedback: "nâng lên 100" (sửa 3 điểm bị trừ của v003f)
 Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_v003g.png` · Blend `05_blender/DAY01_ValleyHouse_v003g.blend` · cận nhà vẫn là `..._CamH_house_v003f.png`
 So sánh: `08_breakdown/BD_v003f_vs_v003g_CamD.png`

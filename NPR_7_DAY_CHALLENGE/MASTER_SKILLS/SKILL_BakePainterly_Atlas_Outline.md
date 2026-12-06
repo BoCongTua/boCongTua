@@ -42,17 +42,35 @@ Khi một vật thể đang dùng shader procedural vẽ tay (`painterly()`: noi
 - FBX xuất ra với Outline **tắt**. Trong UE5, làm hull bằng mesh copy + material two-sided, hoặc post-process.
 
 ## Số liệu thật (Day 02)
-| | |
-|---|---|
-| Phần ghép | 418 objects → 1 mesh |
-| Tris / verts | 32 528 / 17 084 |
-| Atlas | 2048² PNG, phủ UV 46.8 % |
-| Texel density | ~41 px/m |
-| Bake time | 386 s (Cycles CPU, 4 spp) |
-| Kết quả | Render bản bake gần như trùng bản procedural ở cả HERO (~25 m) và CLOSE (~8 m) |
+| | bake 1 (2048, 4 spp) | bake 2 (swatch, **lỗi UV**) | bake 3 (4096, 1 spp) | **bake 4 (2048, 2 spp, swatch) – dùng** |
+|---|---|---|---|---|
+| Phần ghép | 418 → 1 mesh | 418 → 1 | — | 418 → 1 mesh |
+| Tris / verts | 32 528 / 17 084 | | — | 32 528 / 17 084 |
+| UV coverage | 46.8 % | (30.8 %, sai) | — | 43.1 % |
+| Texel density (phần vẽ tay) | ~41 px/m | (sai) | — | ~40 px/m |
+| Thời gian bake | 386 s | 362 s | **> 30 phút, bị dừng** | 350 s |
+
+- **Bake 2 bị lỗi:** các mesh grid (mái, đầu hồi) không có UV, script tạo layer tên `UV_Atlas`, còn mảnh khác dùng `UVMap`.
+  - `join()` gộp UV **theo tên**, nên mái mất UV và chỉ lấy 1 texel. Kết quả: mái thành màu xám-xanh trong render final (đã thấy và render lại).
+  - **Quy tắc:** trước khi join, mọi mảnh phải có đúng 1 UV layer cùng tên; assert sau khi join.
+- **Kết quả nhìn:** ở HERO (khoảng 25 m), render bản bake gần như trùng bản procedural (`d2_v04_HERO` so với `d2_v05_baked_HERO`).
+- **Thời gian bake gần như không phụ thuộc số sample** (4 spp → 2 spp vẫn ~6 phút). Phần lớn thời gian là chi phí cố định của 418 object / 28 material trên CPU.
+  - Muốn nhanh hơn: join trước khi bake (nhưng phải đổi kính sang toạ độ khác Generated), hoặc dùng GPU.
 
 ## Lỗi / giới hạn và cách sửa lần sau
-- **41 px/m là thấp** cho hero asset nhìn gần (game thường dùng 256–512 px/m). Ở CLOSE tường hơi mềm.
-  - Cách sửa: tách 2 atlas (tường/mái 4096 + đạo cụ 1024), hoặc dùng **palette swatch**: các material màu phẳng (hoa, sắt, bánh, mèo) dồn UV về 1 ô màu → trả lại diện tích UV cho tường.
-- Mỗi icosphere hoa/tử đằng thành nhiều island nhỏ, chiếm cả dải trên atlas → dùng palette swatch như trên.
-- Smart Project tạo nhiều seam trên vật cong (bánh xe), nhưng màu gần đồng nhất nên không thấy seam. Nếu vẽ tay tiếp trong Substance hoặc Blender Texture Paint thì cần unwrap tay.
+- **Atlas chung cho 418 mảnh cho texel density thấp** (34–41 px/m; game thường cần 256–512 px/m cho hero asset nhìn gần). Ở CLOSE (8 m) tường bị mềm, nên render CLOSE final dùng material procedural.
+  - Palette swatch đã làm: 14 material màu phẳng dồn về các ô trên cùng, đúng màu, không tốn diện tích.
+  - Nhưng texel density gần như không tăng (41 → 40 px/m). Diện tích chủ yếu là tường, mái, gỗ, và `pack_islands` vẫn để nhiều chỗ trống.
+  - **Cách đúng cho hero asset game:**
+    - Tường, mái, đá móng dùng **texture tileable + trim sheet** (UV theo world scale, 512 px/m).
+    - Chỉ bake **lớp unique** (dirt band, rêu mép mái, mảng gạch lộ) vào mask / vertex color.
+    - Đạo cụ dùng palette swatch.
+  - Ghi vào việc D6/D7.
+- Smart Project tạo nhiều seam trên vật cong (bánh xe), nhưng màu gần đồng nhất nên không thấy seam. Nếu vẽ tay tiếp trong Substance hoặc Texture Paint thì cần unwrap tay.
+
+## Bài học quan trọng nhất: hull outline đổ bóng
+**Vỏ inverted hull là một lớp kín bao ngoài mesh 3 cm. Nếu để nó cast shadow, toàn bộ vật thể nằm trong bóng của chính nó.**
+- Ánh nắng chỉ lọt qua thành noise. Beauty trông "xám lạnh, bẩn", và Kuwahara che mất lỗi.
+- Chỉ phát hiện được nhờ render **pass light** (`BDpass_D2_light.png` trước khi sửa).
+- **Sửa:** material viền = Mix(Emission, Transparent, Fac = Light Path *Is Shadow Ray*), bật `use_backface_culling_shadow`.
+- **Luôn render pass light sau khi thêm outline.**

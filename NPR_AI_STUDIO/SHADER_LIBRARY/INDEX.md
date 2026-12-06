@@ -10,3 +10,6 @@
 | `painterly()` | DAY_01/05_blender/house_plus.py | 2 tông, stretch, grad, tiles (ngói/gạch), patches (gạch lộ) |
 | `mat_smoke`, `mat_cloud_sunset` | house_plus.py, build_day01.py | alpha theo Facing / Generated Z + rim |
 | comp `comp_day01` | DAY_01/05_blender | Kuwahara theo độ phân giải, bloom, lift/gain, vignette |
+| `NPR_Outline` (inverted hull) | DAY_02/05_blender/mill_kit.py `add_outline` | Solidify 0.03, offset +1, flip, material offset; Emission #3B2A2A; **Is Shadow Ray → Transparent** + backface cull shadow |
+| `mat_glass` | mill_kit.py | Kính vẽ: gradient Generated Z + 2 vệt sáng chéo, Emission |
+| bake atlas | DAY_02/05_blender/bake_mill.py | Base Color → Emission → Cycles EMIT, palette swatch cho material màu phẳng |

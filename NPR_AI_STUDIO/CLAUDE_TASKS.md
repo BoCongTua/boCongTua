@@ -13,12 +13,12 @@
 | Nhóm | Node group / code | Trạng thái |
 |---|---|---|
 | Toon / NPR surface | `NPR_ToonLight`, `NPR_Surface` (npr_lib.py) | ✅ dùng ở D1 |
-| Hand-painted | `painterly()` (house_plus.py): nét cọ, gradient, ngói/gạch, gạch lộ | ✅ D1, D2 sẽ **bake ra texture** |
+| Hand-painted | `painterly()` (house_plus.py) + `bake_mill.py` (bake ra UV atlas + palette swatch, FBX) | ✅ D1, D2 |
 | Grass | `GrassV2 | Surface Deform` + `mat_grass` (grass_v2.py, bài 8 Tawan) | ✅ |
 | Tree / leaves | `NPR_LeafFaceCamera`, `mat_leaves_map1` (bài 6–7) | ✅ |
 | Sky / atmosphere | `world_npr`, `NPR_AtmosFog`, light pool, cloud shader | ✅ |
 | Smoke | `mat_smoke` (alpha theo Facing) | ✅ |
-| Outline | — | ⏳ D2 (inverted hull + line weight theo khoảng cách) |
+| Outline | inverted hull `mill_kit.add_outline` (+ trong suốt với tia bóng) | ✅ D2 · ⏳ độ dày theo khoảng cách, viền trong (D5) |
 | Water | — | ⏳ D4 |
 | Rock / terrain | ground color dùng chung | ⏳ D3 nâng cấp |
 | Shader animation | gió cỏ có | ⏳ D4 nước, D3 cây |
