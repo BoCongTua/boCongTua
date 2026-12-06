@@ -3,7 +3,7 @@
 ## Chạy lại Day01 (headless, không cần mở Blender UI)
 ```
 cd NPR_7_DAY_CHALLENGE/DAY_01_COMPOSITION/05_blender
-python build_day01.py --cam C --res 1920 --samples 16 --comp 1 --save DAY01_ValleyHouse_v001.blend --out ../07_render/final/x.png
+python build_day01.py --cam C --res 1920 --samples 16 --comp 1 --save DAY01_ValleyHouse_v00X.blend --out ../07_render/final/x.png
 ```
 - `--cam A|B|C`, `--grass 1.0` (hệ số mật độ cỏ), `--comp 0|1`, `--norender`, `--frame N` (gió theo scene time).
 - Python: bpy 5.3.0 (PyPI wheel). Mở file .blend bằng Blender ≥ 5.0.
@@ -13,7 +13,7 @@ python build_day01.py --cam C --res 1920 --samples 16 --comp 1 --save DAY01_Vall
 `01_Terrain` · `02_Architecture` · `03_Props_Story` · `04_Vegetation` (Map1 trees, bushes, GN_GrassV2, GN_Wildflowers, GN_FarForest) · `05_Sky_Background` · `06_Light_Camera` (Sun_Key + CAM_A/B/C) · `99_Instance_Sources` (ẩn: nguồn FBX Map1, hoa, cây xa)
 
 ## Thư viện dùng chung
-`SHADER_LIBRARY/npr_lib.py` — mọi node group/material được tạo bằng code, đọc docstring từng hàm.
+`SHADER_LIBRARY/npr_lib.py` (NPR surface, cây Map1, lá xoay camera) + `SHADER_LIBRARY/grass_v2.py` (Grass V2) — mọi node group/material tạo bằng code.
 Skill notes: `MASTER_SKILLS/SKILL_GrassV2_CoDai.md`, `MASTER_SKILLS/SKILL_LeafFaceCamera_Map1.md`.
 
 ## Blocker đang mở

@@ -1,24 +1,24 @@
-# SKILL — Grass V2 (phương pháp Cỏ Dại Studio, rebuild bằng script)
+# SKILL — Grass V2 (Cỏ Dại Studio / Tawan Sunflower "Anime Grass Part 2", grass v2.1)
 
-Nguồn phương pháp: `grass-system.md` trong Drive skills (mô tả graph "grass Do It With Me.blend" / grass v2.1).
-File .blend gốc 16.7 MB **không tải được** qua connector → node graph được dựng lại bằng Python (`npr_lib.ng_grass_v2`, `mat_grass_v2`, `ng_grass_color_v2`, `mat_ground_v2`, `gen_blade_v2_texture`). Texture lá cỏ là texture TỰ TẠO (procedural), không copy.
+Code: `SHADER_LIBRARY/grass_v2.py` (`setup()`, `ng_surface_deform()`, `mat_grass()`, `mat_ground()`, `paint_atlas()`).
+Spec: Drive `skills/.../01-grass-blend-breakdown.md` (đọc từ chính file "grass Do It With Me.blend") + `grass-system.md`.
+Test: `DAY_01_COMPOSITION/09_skill/test_grass2.py` → `08_breakdown/BD_GrassV2_v2_closeup.png`.
 
-## Graph `GrassV2 | Surface Deform` (4 frame)
-1. **GRASS GENERATOR** — Distribute (density × mask 'grassmask' × falloff khoảng cách camera) → Store `normal` (normal mặt đất), `random` (vector 0..1).
-2. **BLADES** — Line 5 điểm, random yaw + nghiêng nhẹ + random length → Realize (curve).
-3. **WIND GENERATOR** — Noise tại **vị trí gốc** (Field at Index của điểm đầu curve) + time·Speed → cả cụm cỏ chuyển động cùng nhau. Hướng = mix(hướng gió, random, Randomness). Uốn = t²·strength·length (gốc cố định, ngọn lắc nhiều nhất) + rủ xuống. Store `wind`, `uvy`.
-4. **ALIGN TILT TO CAMERA** — `tilt = atan2(dot(N, toCam), dot(N×T, toCam))` → Set Curve Tilt → Curve to Mesh với profile theo **trục X** (đã kiểm chứng: dot(normal, toCam) median 0.976; profile Y cho 0.004 = edge-on). Store `UVMap` (uvx,uvy) CORNER.
+## v001 SAI ở đâu (user: "Cỏ sai") → v002 sửa
+| Bản gốc Grass V2 | v001 (sai) | v002 |
+|---|---|---|
+| Mỗi card là **sprite bụi cỏ vẽ tay** từ atlas 3×3, `random.x` chọn ô, `random.z>.5` lật X | 1 lá tam giác procedural | atlas tự vẽ: bụi cỏ 3×3, cỏ cao 4×4, hoa 3×3 + Collage Selector + flip |
+| ~10% cỏ cao (`random.y>.9`), ~6% hoa (`random.z>.94`, constant ramp #F5D04B/#F5EDAB, bóng #9FB6BB) | không có; hoa là mesh rời như cây ghim | có, hoa trong atlas |
+| Bóng: Diffuse(normal mặt đất)→ShaderToRGB→1−x→**Multiply #96A195** | tint xanh lam | đúng |
+| Grass Color sRGB #1F3933→#386238→#7AA324→#CBCB1E, Noise world Scale 0.19 | ramp khác, vàng | đúng (vị trí stop .10/.31/.61/.83 lấy từ grass-system.md, đảo theo thứ tự vàng→tối) |
+| Gió: tint #D7F55D theo `wind` (MapRange .5–.91), Hue←random.y, Value←random.z | khác | đúng |
+| Hướng camera lấy **tại gốc** sợi (chống "đấm" camera khi gió), Poisson, random **mỗi card** | theo từng điểm, random thường | đúng |
+| Profile Line (−0.5,0,0)→(0.5,0,0), Resample 4 điểm trước Curve to Mesh, UVMap store trước mesh | profile ±1 | đúng |
 
-## Material
-- `Grass Color` group = Noise(world Position, scale .06) → ramp tuyến tính đúng số liệu v2: 0.10 (0.86,0.72,0.09) / 0.31 (0.59,0.67,0.05) / 0.61 (0.21,0.26,0.04) / 0.83 (0.07,0.12,0.05). **Đất và cỏ cùng dùng group này → không seam.**
-- Toon light từ `normal` mặt đất (Diffuse → Shader to RGB → smoothstep) → cỏ sáng/tối theo địa hình chứ không theo từng lá.
-- HSV: Value theo chiều cao lá (texture R), Hue theo random.y; vùng gió mạnh `wind` → Screen vàng nhạt (gust highlight).
-- Collage Selector: random.x chọn 1/4 ô atlas.
-- Alpha > .5 & Is Camera Ray → cỏ không đổ bóng (nhẹ, sạch).
+## Giới hạn trung thực
+- Ảnh atlas gốc (grass.png / grass_tall.png / flowers.png) **không được pack** trong .blend và không có trên Drive (chỉ có `GRASSPIECE.png` = khuôn UV trắng) → atlas trong bài là **tự vẽ bằng code** (không copy).
+- Uốn gió dùng offset t²·strength·length (tương đương trực quan với Rotate Vector + Accumulate Field của bản gốc).
 
 ## Bẫy Blender 5.x
-- `Curve to Mesh` có input **Scale** riêng; nếu gán default 1.0 thì bán kính bị bỏ qua → nối `Radius` field vào Scale.
-- Socket `Fac` → `Factor`.
-
-## Tham số Day01
-Density 48 (× falloff 60 m), Radius .05, Length .45, Wind 1.0 / Speed 1.2.
+- `Curve to Mesh` có input **Scale** → phải nối field `Radius`, nếu không radius bị bỏ qua.
+- Tilt = atan2(dot(N,toCam), dot(N×T,toCam)) với profile trục **X** (profile Y ⇒ edge-on).

@@ -1,9 +1,9 @@
 # REPORT — DAY 01: Composition & Visual Storytelling — "Ngôi nhà nhỏ trong thung lũng"
 
-**Final**: `07_render/final/DAY01_ValleyHouse_CamC_final.png` (1920×1080, EEVEE 16 spp, compositor COMP_Day01)
-**Blend**: `05_blender/DAY01_ValleyHouse_v001.blend` (file mới, dựng lại hoàn toàn bằng `build_day01.py`)
+**Final v002** (sau feedback "Cỏ sai"): `07_render/final/DAY01_ValleyHouse_CamC_final_v002.png` · **Blend**: `05_blender/DAY01_ValleyHouse_v002.blend`
+(v001 giữ nguyên để so sánh: `..._final.png`, `DAY01_ValleyHouse_v001.blend`; so sánh `08_breakdown/BD_GrassFix_v001_vs_v002.png`)
 **3 bố cục**: `07_render/wip/DAY01_composition_contact_sheet.png` → chọn **C** (xem `03_concept/COMPOSITION_OPTIONS.md`)
-**Điểm tự đánh giá**: 77/100 (chi tiết + kế hoạch lên 80 trong `../QUALITY_REVIEW.md`)
+**Điểm tự đánh giá**: v001 77 → v002 80/100 (chi tiết + kế hoạch lên 80 trong `../QUALITY_REVIEW.md`)
 
 ## Pipeline đã đi
 RESEARCH (`01_research`) → REFERENCE (web search; Pinterest không truy cập được) → CONCEPT (3 camera trên cùng 1 scene) → TRIPO (**blocked 401**, dùng asset library) → BLENDER (`build_day01.py`) → TECH ART (Grass V2, lá xoay camera, NPR surface) → LIGHTING (sun π, world camera-only) → RENDER → REVIEW → IMPROVEMENT (v1→v2→v3) → SAVE.
@@ -15,14 +15,14 @@ RESEARCH (`01_research`) → REFERENCE (web search; Pinterest không truy cập 
 | Cây MapleBrush/MapleClean/Willow | Drive Asset Map 1 (FBX + texture) | Asset gốc; Claude: material NPR mới, bake ball normal → 'norm', GN lá xoay camera |
 | Cụm hoa dại | MeadowLab_Flowers.blend (user) | Asset gốc; màu NPR mới |
 | Địa hình, đường đất, hàng rào, dây phơi, mây, núi xa | Procedural (Python) | Claude |
-| Grass V2 | Phương pháp Cỏ Dại Studio (grass-system.md) | Claude rebuild node graph + texture lá cỏ tự tạo |
+| Grass V2 | Spec Cỏ Dại / Tawan (01-grass-blend-breakdown.md + grass-system.md) | Claude rebuild graph + material (`grass_v2.py`); atlas sprite **tự vẽ bằng code** vì atlas gốc không có trên Drive |
 | Shader NPR, compositor | `SHADER_LIBRARY/npr_lib.py`, `comp_day01.py` | Claude |
 | Model Tripo | — | Không có (API 401, không mua credit) |
 
 ## Kỹ thuật mới chứng minh bằng render
 - **Lá xoay về camera** (yêu cầu user): `08_breakdown/BD_Map1Trees_LeavesFaceCamera_front.png` + `_side.png` → `MASTER_SKILLS/SKILL_LeafFaceCamera_Map1.md`
-- **Grass V2 Cỏ Dại**: `08_breakdown/BD_GrassV2_closeup.png` (+ ảnh bug edge-on) → `MASTER_SKILLS/SKILL_GrassV2_CoDai.md`
-- Script test tái lập: `09_skill/test_map1.py`, `test_grass.py`, `dbg_grass.py`
+- **Grass V2 Cỏ Dại**: `08_breakdown/BD_GrassV2_v2_closeup.png`, `BD_GrassFix_v001_vs_v002.png` → `MASTER_SKILLS/SKILL_GrassV2_CoDai.md`
+- Script test tái lập: `09_skill/test_map1.py`, `test_grass2.py`
 
 ## UE5 feasibility
 NPR_Surface → Material Function (Diffuse step bằng custom node/Lambert từ Directional Light vector); Grass V2 → PCG/Foliage + WPO gió theo noise vị trí gốc; Lá xoay camera → WPO + Pivot Painter; Grass Color dùng chung → Material Parameter Collection + world-aligned noise; Fog → Exponential Height Fog.

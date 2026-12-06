@@ -4,7 +4,7 @@
 - [x] Blender 5.3 headless (bpy PyPI) + EEVEE/EGL trong container
 - [x] `SHADER_LIBRARY/npr_lib.py`: NPR_ToonLight, NPR_HalfLambert, NPR_Surface (step, cool shadow, warm light, terminator, AO, fog), NPR_AtmosFog, NPR_GroundColor
 - [x] Foliage cards GN (bush) — card hướng camera + blob shadow
-- [x] **Grass V2 (Cỏ Dại)** — `ng_grass_v2` + `mat_grass_v2` + `Grass Color` + `mat_ground_v2` (xem MASTER_SKILLS/SKILL_GrassV2_CoDai.md)
+- [x] **Grass V2 (Cỏ Dại)** v002 — `SHADER_LIBRARY/grass_v2.py` (v001 sai spec, đã thay) (xem MASTER_SKILLS/SKILL_GrassV2_CoDai.md)
 - [x] **Map1 trees** import FBX + NPR leaf/bark + **lá xoay về camera** `NPR_LeafFaceCamera` (MASTER_SKILLS/SKILL_LeafFaceCamera_Map1.md)
 - [x] Far forest = Map1 trees instanced theo `forestmask`
 - [x] Props Hana: bỏ đĩa cỏ gốc (strip_grass_disc) để đất + Grass V2 liền mạch

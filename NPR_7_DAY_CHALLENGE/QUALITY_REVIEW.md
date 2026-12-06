@@ -1,6 +1,23 @@
 # QUALITY_REVIEW
 
-## Day01 — "Ngôi nhà nhỏ trong thung lũng" — render: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamC_final.png`
+## Day01 v002 — sửa cỏ (feedback user: "Cỏ sai")
+Render: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamC_final_v002.png` · so sánh: `08_breakdown/BD_GrassFix_v001_vs_v002.png`
+- Cỏ v001 sai so với Grass V2 của Cỏ Dại (lá tam giác procedural, ramp vàng, bóng xanh lam, không có atlas/cỏ cao/hoa). v002 dựng lại đúng spec trong `01-grass-blend-breakdown.md` (chi tiết: MASTER_SKILLS/SKILL_GrassV2_CoDai.md).
+- Thêm frustum cull + card lớn dần theo khoảng cách → cỏ phủ tới nhà với camera tele mà vẫn nhẹ (render 1920: 1m53s).
+
+| Tiêu chí | v001 | v002 | Lý do thay đổi |
+|---|---|---|---|
+| Composition (20) | 16 | 16 | không đổi |
+| Lighting (15) | 11 | 11 | không đổi |
+| Color (10) | 8 | 9 | palette Grass Color đúng, cỏ + đất + cây cùng một hệ xanh |
+| Modeling (15) | 10 | 10 | không đổi |
+| Shader (15) | 12 | 13 | Grass V2 đúng spec (atlas, flip, cỏ cao, hoa, bóng multiply #96A195, gió) |
+| Storytelling (10) | 8 | 8 | |
+| NPR style (10) | 8 | 9 | cánh đồng đọc như nền anime vẽ tay |
+| Optimization (5) | 4 | 4 | |
+| **Tổng** | **77** | **80** | đạt ngưỡng 80 (sát nút) — vẫn còn các điểm yếu dưới đây |
+
+## Day01 v001 — render: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamC_final.png`
 Chấm dựa trên render thật 1920×1080 (EEVEE 16 samples + compositor). Không tự chấm cao khi chưa có bằng chứng.
 
 | Tiêu chí | Điểm | Bằng chứng / lý do |

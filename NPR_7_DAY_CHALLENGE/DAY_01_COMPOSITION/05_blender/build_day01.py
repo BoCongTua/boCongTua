@@ -113,11 +113,10 @@ L.build_all_groups(palette=['#3D7A3C', '#5C993F', '#86B84A', '#BFD06A'])
 world = L.world_npr(top='#3F86D4', mid='#8DC1EA', horizon='#E4EEF0'); scene.world = world
 leaf_img = L.gen_leaf_texture(os.path.join(TEX, 'T_LeafClump_A.png'), seed=3)
 leaf_img2 = L.gen_leaf_texture(os.path.join(TEX, 'T_LeafClump_B.png'), seed=17)
-# Grass V2 (Co Dai Studio method): one 'Grass Color' noise->ramp shared by ground + blades = seamless field
-L.ng_grass_color_v2(scale=0.06); L.ng_grass_v2(); L.ng_leaf_face_camera()
-blade_img = L.gen_blade_v2_texture(os.path.join(TEX, 'T_GrassV2_Blades.png'))
-M_GROUND = L.mat_ground_v2('NPR_Ground_V2')
-M_GRASS = L.mat_grass_v2('NPR_GrassV2', blade_img)
+# Grass V2 (Co Dai Studio / Tawan 'Anime Grass Part 2' spec, see SHADER_LIBRARY/grass_v2.py)
+import grass_v2 as GV2
+L.ng_leaf_face_camera()
+M_GRASS, M_GROUND = GV2.setup(TEX, scale=0.19)
 M_LEAF_A = L.mat_leaves('NPR_Leaves_Summer', leaf_img)
 M_LEAF_B = L.mat_leaves('NPR_Leaves_Olive', leaf_img2, ramp_hex=[(0.0, '#173A36'), (0.3, '#24503A'), (0.5, '#4C8040'), (0.7, '#86AE4C'), (0.88, '#C8D46A'), (1.0, '#EDE7A0')])
 M_SHADOW = L.mat_shadow_only()
@@ -151,7 +150,7 @@ pd = path_dist(TX, TY)
 path_mask = 1 - smoothstep(0.7, 1.6, pd)
 # no grass: path, house footprint, props; grass only where camera can see it in detail
 dh = np.sqrt((TX - HOUSE[0]) ** 2 + (TY - HOUSE[1]) ** 2)
-grass_mask = (1 - path_mask) * smoothstep(5.0, 6.2, dh)
+grass_mask = smoothstep(1.5, 2.5, pd) * smoothstep(5.0, 6.2, dh)
 grass_mask *= (1 - smoothstep(80, 95, TY)) * (TY > -36) * (1 - smoothstep(55, 70, np.abs(TX - 5)))
 grass_mask *= 0.55 + 0.45 * fbm(TX * 0.08, TY * 0.08, 3, 21)   # clumpy meadow
 forest_mask = (smoothstep(7, 14, TZ) * (TY > 25) * (fbm(TX * 0.025, TY * 0.025, 3, 5) > 0.45)).astype(float)
@@ -348,10 +347,11 @@ apply_masks()
 def scatter_obj(name, ng, **kw):
     ob = bpy.data.objects.new(name, terrain.data); C_VEG.objects.link(ob)
     L.add_gn(ob, ng, **kw); return ob
-grass = scatter_obj('GN_GrassV2', bpy.data.node_groups['GrassV2 | Surface Deform'], Density=48.0 * args.grass, Radius=0.05, Length=0.45,
-                    Seed=4, Material=M_GRASS, **{'Max Distance': 60.0, 'Wind Strength': 1.0, 'Wind Speed': 1.2})
+grass = scatter_obj('GN_GrassV2', bpy.data.node_groups['GrassV2 | Surface Deform'], Material=M_GRASS, Seed=4,
+                    **{'Density': 20.0 * args.grass, 'Distance Min': 0.09, 'Card Width': 0.32, 'Length': 0.42,
+                       'Max Distance': 100.0, 'Frustum Cos': 0.55, 'Far Scale': 0.009, 'Wind Strength': 1.0, 'Wind Speed': 1.5})
 grass.visible_shadow = False
-flowers = scatter_obj('GN_Wildflowers', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FLOW, Density=0.7,
+flowers = scatter_obj('GN_Wildflowers', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FLOW, Density=0.25,
                       **{'Distance Min': 0.6, 'Scale Min': 0.55, 'Scale Max': 1.0, 'Mask Name': 'flowermask', 'Seed': 3, 'Sink': 0.05})
 flowers.visible_shadow = False
 forest = scatter_obj('GN_FarForest', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FAR, Density=0.09,
