@@ -114,12 +114,21 @@ LOOK = L.set_look(args.look); SUNSET = args.look == 'sunset'
 import grass_v2 as GV2
 if SUNSET:
     # golden hour (target look from the user's reference): lit grass = warm gold, shadows = cool olive / blue
-    GV2.GRASS_COLOR = [(0.10, '#F2C24A'), (0.31, '#DDA032'), (0.61, '#A08A36'), (0.83, '#5E6236')]
-    GV2.SHADOW = '#6F7C98'; GV2.SHADOW_FLOWER = '#7C88A6'; GV2.GUST = '#FFE08A'
+    GV2.GRASS_COLOR = [(0.10, '#F2C24A'), (0.31, '#E3A83A'), (0.61, '#BFA046'), (0.83, '#8C8A40')]
+    GV2.SHADOW = '#6E88C8'; GV2.SHADOW_FLOWER = '#7A8CC0'; GV2.GUST = '#FFE08A'   # gold x this = olive shadow (not blue-grey)
+    GV2.FLOWER_T = 0.985
+    GV2.ATLAS_STYLE = 'wisp'   # v003b: long painterly flame-like blades (user: 'thay la cay di va co')
+# v003c (user: 'co ... bai 7 8'): Tawan course ch.7/8 textures if the user's course files are present LOCALLY.
+# COURSE_LOCAL/ is gitignored (Coloso terms: no disclosure) -> without it the build falls back to our own painted atlases.
+COURSE = os.path.join(ROOT, 'COURSE_LOCAL')
+USE_COURSE = SUNSET and os.path.exists(os.path.join(COURSE, 'c08_grass_2.png'))
+if USE_COURSE:
+    GV2.COURSE_GRASS = os.path.join(COURSE, 'c08_grass_2.png')
+    LOOK['course_leaves'] = os.path.join(COURSE, 'c06_leaves_grid_collage.png'); LOOK['leaf_card_scale'] = 1.2
     L.MAP1_RAMPS.update({
-        'MapleBrush': [(0.0, '#1B2A33'), (0.3, '#2B3F39'), (0.46, '#4E6038'), (0.58, '#8E8A36'), (0.72, '#D9A23A'), (0.92, '#F6D27A')],
-        'MapleClean': [(0.0, '#1C2C31'), (0.3, '#2E4436'), (0.46, '#566A38'), (0.58, '#9A923A'), (0.72, '#E0AE44'), (0.92, '#F8DA86')],
-        'Willow':     [(0.0, '#1E2F36'), (0.3, '#30483E'), (0.46, '#5A7040'), (0.58, '#9C9A48'), (0.72, '#DDB24E'), (0.92, '#F6DE92')]})
+        'MapleBrush': [(0.0, '#24352F'), (0.3, '#34482F'), (0.46, '#4E6038'), (0.58, '#8E8A36'), (0.72, '#D9A23A'), (0.92, '#F6D27A')],
+        'MapleClean': [(0.0, '#25372E'), (0.3, '#384C30'), (0.46, '#566A38'), (0.58, '#9A923A'), (0.72, '#E0AE44'), (0.92, '#F8DA86')],
+        'Willow':     [(0.0, '#27392F'), (0.3, '#3A5034'), (0.46, '#5A7040'), (0.58, '#9C9A48'), (0.72, '#DDB24E'), (0.92, '#F6DE92')]})
 L.build_all_groups(palette=['#3D7A3C', '#5C993F', '#86B84A', '#BFD06A'])
 SUN_FROM = Vector((0.45, 0.80, 0.38)).normalized() if SUNSET else Vector((0.62, -0.48, 0.5)).normalized()
 if SUNSET:   # painted dusk sky: deep blue-violet top, lavender horizon, warm glow toward the low sun, brush bands
@@ -139,7 +148,7 @@ M_SHADOW = L.mat_shadow_only()
 M_BARK = L.mat_npr('NPR_Bark', '#6E4E3A', shadow_tint=(0.45, 0.5, 0.75, 1))
 M_WOOD = L.mat_npr('NPR_WoodFence', '#9C7552')
 M_CLOTH = [L.mat_npr('NPR_Cloth_%d' % i, h) for i, h in enumerate(['#F3EBDD', '#E58F7A', '#8FB6D9', '#F2D37A'])]
-M_CLOUD = (L.mat_npr('NPR_Cloud', '#F6E4DA', shadow_tint=(0.8, 0.78, 0.98, 1), light_tint=(1.0, 0.93, 0.85, 1), step=0.12, soft=0.18, term=0.1, ao=0.0)
+M_CLOUD = (L.mat_npr('NPR_Cloud', '#F6E4DA', shadow_tint=(0.86, 0.72, 0.9, 1), light_tint=(1.0, 0.88, 0.74, 1), step=0.12, soft=0.18, term=0.1, ao=0.0)
            if SUNSET else
            L.mat_npr('NPR_Cloud', '#FBF6EC', shadow_tint=(0.78, 0.8, 0.95, 1), light_tint=(1.0, 0.99, 0.96, 1), step=0.12, soft=0.18, term=0.1, ao=0.0))
 M_CLOUD.node_tree.nodes['Group'].inputs['Fog Amount'].default_value = 0.25
@@ -174,6 +183,13 @@ grass_mask *= 0.55 + 0.45 * fbm(TX * 0.08, TY * 0.08, 3, 21)   # clumpy meadow
 forest_mask = (smoothstep(5, 10, TZ) * (TY > 28) * (fbm(TX * 0.025, TY * 0.025, 3, 5) > 0.42)).astype(float)
 _fl = fbm(TX * 0.09, TY * 0.09, 3, 9) + 0.18 * (1 - smoothstep(6, 20, dh)) + 0.12 * (1 - smoothstep(2.5, 5.0, pd))
 flower_mask = ((_fl > 0.6) & (grass_mask > 0.4) & (TY < 50)).astype(float)
+# v003d background richness (user: 'phia sau con qua don gian'): hedgerows + lone trees on the bare back slope
+hedge_mask = np.zeros_like(TX)
+for y0, amp, fr, ph in [(60, 2.5, 0.07, 0.0), (79, 3.5, 0.05, 1.3), (101, 4.0, 0.04, 2.1), (126, 5.0, 0.035, 0.7)]:
+    yl = y0 + amp * np.sin(TX * fr + ph)
+    hedge_mask = np.maximum(hedge_mask, (1 - smoothstep(0.8, 1.8, np.abs(TY - yl))) * (fbm(TX * 0.06, TY * 0.06 + y0, 3, 31) > 0.38))
+hedge_mask *= (TX > -45) * (TX < 100) * (dh > 14)
+lone_mask = ((fbm(TX * 0.11, TY * 0.11, 2, 57) > 0.66) * (TY > 52) * (TY < 160) * (TX > -40) * (TX < 100) * (dh > 16)).astype(float)
 
 def set_attr(me, name, arr):
     a = me.attributes.get(name) or me.attributes.new(name, 'FLOAT', 'POINT'); a.data.foreach_set('value', arr.astype(np.float32))
@@ -184,6 +200,7 @@ def apply_masks():
         d = np.sqrt((TX - px) ** 2 + (TY - py) ** 2); k = smoothstep(r * 0.8, r * 1.25, d); gm *= k; fm *= k
     set_attr(terrain.data, 'path', path_mask); set_attr(terrain.data, 'grassmask', gm)
     set_attr(terrain.data, 'forestmask', forest_mask); set_attr(terrain.data, 'flowermask', fm)
+    set_attr(terrain.data, 'hedgemask', hedge_mask.astype(float)); set_attr(terrain.data, 'lonemask', lone_mask)
 
 # far mountains: one heightfield, ridges grow with distance
 def far_height(x, y):
@@ -192,6 +209,13 @@ def far_height(x, y):
     h = (10 + 150 * t ** 1.1) * ridge ** 1.8 + 20 * t
     return h + 10 - 30 * (1 - t)
 far, *_ = make_grid_mesh('SM_Mountains_Far', -1200, 1200, 300, 1300, 8.0, far_height, C_SKY, M_MTN)
+if SUNSET:   # middle range = extra depth layer (darker/bluer than the far range = aerial perspective)
+    M_MTN_MID = L.mat_npr('NPR_Mountain_Mid', '#4F6A86', step=0.2, soft=0.15, term=0.1, ao=0.0)
+    def mid_height(x, y):
+        t = smoothstep(200, 300, y)
+        ridge = 1 - np.abs(2 * fbm(x * 0.011, y * 0.011, 4, 77) - 1)
+        return t * (5 + 20 * ridge ** 1.6 + 4 * np.sin(x * 0.006 + 1.0)) + 1 - (1 - t) * 6
+    mid, *_ = make_grid_mesh('SM_Mountains_Mid', -700, 800, 190, 480, 4.0, mid_height, C_SKY, M_MTN_MID)
 
 # ================================================================ assets
 def strip_grass_disc(ob, mat_prefix='M_Hana_Grass'):
@@ -367,14 +391,22 @@ def scatter_obj(name, ng, **kw):
     ob = bpy.data.objects.new(name, terrain.data); C_VEG.objects.link(ob)
     L.add_gn(ob, ng, **kw); return ob
 grass = scatter_obj('GN_GrassV2', bpy.data.node_groups['GrassV2 | Surface Deform'], Material=M_GRASS, Seed=4,
-                    **{'Density': 20.0 * args.grass, 'Distance Min': 0.09, 'Card Width': 0.32, 'Length': 0.42,
+                    **{'Density': (24.0 if SUNSET else 20.0) * args.grass, 'Distance Min': 0.09,
+                       'Card Width': (0.62 if USE_COURSE else 0.42) if SUNSET else 0.32,
+                       'Length': (0.62 if USE_COURSE else 0.62) if SUNSET else 0.42,
                        'Max Distance': 100.0, 'Frustum Cos': 0.55, 'Far Scale': 0.009, 'Wind Strength': 1.0, 'Wind Speed': 1.5})
 grass.visible_shadow = False
-flowers = scatter_obj('GN_Wildflowers', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FLOW, Density=0.9,
+flowers = scatter_obj('GN_Wildflowers', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FLOW, Density=0.0 if SUNSET else 0.9,
                       **{'Distance Min': 0.6, 'Scale Min': 0.55, 'Scale Max': 1.0, 'Mask Name': 'flowermask', 'Seed': 3, 'Sink': 0.05})
 flowers.visible_shadow = False
 forest = scatter_obj('GN_FarForest', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FAR, Density=0.16,
                      **{'Distance Min': 3.2, 'Scale Min': 1.2, 'Scale Max': 2.1, 'Mask Name': 'forestmask', 'Seed': 8, 'Sink': 2.2})
+
+if SUNSET:
+    hedges = scatter_obj('GN_Hedgerows', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FAR, Density=0.22,
+                         **{'Distance Min': 1.5, 'Scale Min': 0.38, 'Scale Max': 0.7, 'Mask Name': 'hedgemask', 'Seed': 12, 'Sink': 0.6})
+    lone = scatter_obj('GN_LoneTrees', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FAR, Density=0.012,
+                       **{'Distance Min': 9.0, 'Scale Min': 0.7, 'Scale Max': 1.1, 'Mask Name': 'lonemask', 'Seed': 19, 'Sink': 0.4})
 
 # ================================================================ sky
 def cloud(name, center, size, seed, n=18, tower=1.0):
@@ -401,6 +433,10 @@ for i, (cx, cy, cz, sz, tw) in enumerate([(-120, 1250, 95, 70, 1.2), (180, 1350,
                                           (850, 1200, 80, 60, 0.9), (-480, 1300, 100, 75, 1.0), (330, 900, 260, 40, 0.5),
                                           (-200, 850, 300, 34, 0.4), (700, 950, 240, 38, 0.5)]):
     cloud('Cloud_%d' % i, (cx, cy, cz), sz, 100 + i * 7, n=22 if tw > 0.8 else 10, tower=tw)
+if SUNSET:   # rose cloud bank sitting just above the mountains (reads as a painted horizon band)
+    for i, (cx, cy, cz, sz, tw) in enumerate([(-380, 1050, 235, 26, 0.6), (-150, 1100, 250, 34, 0.8), (130, 1080, 232, 22, 0.5),
+                                              (420, 1120, 255, 30, 0.7), (700, 1050, 235, 24, 0.5), (-620, 1000, 225, 22, 0.4)]):
+        cloud('CloudBank_%d' % i, (cx, cy, cz), sz, 300 + i * 11, n=14, tower=tw)
 
 # ================================================================ light
 sun = bpy.data.objects.new('Sun_Key', bpy.data.lights.new('Sun_Key', 'SUN')); C_LIGHT.objects.link(sun)
@@ -425,6 +461,22 @@ CAMS = {
     'C': look_cam('CAM_C_Tele_Frame', (-20.0, -34.0, H(-20.0, -34.0) + 2.6), (7.0, 36.0, hz + 4.0), 62, 0.08),
 }
 scene.camera = CAMS[args.cam]
+if SUNSET:   # a few birds heading home (storytelling: end of the day); small bent quads, placed relative to the camera
+    M_BIRD = L.mat_npr('NPR_Bird', '#3B3448', step=0.5, ao=0.0)
+    cam = scene.camera; q = cam.rotation_euler.to_quaternion()     # matrix_world is not evaluated yet at this point
+    fwd = q @ Vector((0, 0, -1)); right = q @ Vector((1, 0, 0))
+    up = right.cross(fwd).normalized()
+    br = random.Random(5)
+    for i, (sx, sy, d) in enumerate([(0.12, 0.30, 70), (0.16, 0.33, 74), (0.09, 0.335, 68), (0.2, 0.36, 78), (0.14, 0.38, 72), (-0.05, 0.42, 90)]):
+        c = cam.location + fwd * d + right * (sx * d) + up * (sy * d * 0.56)
+        w = 0.55 * br.uniform(0.8, 1.2); fl = br.uniform(0.15, 0.35)
+        bm_ = bmesh.new()
+        vs = [bm_.verts.new(v) for v in [(-w, 0, fl), (-w * 0.45, 0, 0.02), (0, 0, -0.05), (w * 0.45, 0, 0.02), (w, 0, fl),
+                                           (w * 0.45, 0, -0.07), (0, 0, -0.14), (-w * 0.45, 0, -0.07)]]
+        bm_.faces.new(vs)
+        me = bpy.data.meshes.new('Bird_%d' % i); bm_.to_mesh(me); bm_.free(); me.materials.append(M_BIRD)
+        ob = bpy.data.objects.new('Bird_%d' % i, me); C_SKY.objects.link(ob); ob.location = c
+        ob.rotation_euler = fwd.to_track_quat('Y', 'Z').to_euler(); ob.visible_shadow = False
 
 # ================================================================ render settings
 r = scene.render
@@ -439,7 +491,7 @@ scene.frame_set(args.frame)
 if args.comp:
     sys.path.insert(0, HERE)
     import comp_day01
-    if SUNSET: comp_day01.build(scene, kuwahara=6, bloom=0.5, look='sunset')
+    if SUNSET: comp_day01.build(scene, kuwahara=4, bloom=0.5, look='sunset')
     else: comp_day01.build(scene)
 
 if args.save:

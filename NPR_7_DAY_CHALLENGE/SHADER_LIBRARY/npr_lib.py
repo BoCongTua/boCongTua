@@ -28,7 +28,7 @@ LOOKS = {
                  pool=None, fog=None, gouache=False),
     'sunset': dict(name='sunset', sun_tint=(1.30, 0.98, 0.62, 1), shadow_mul=(0.78, 0.82, 0.98, 1),
                    cloud=(0.52, 0.57, 0.9), pool=(2.0, 18.0, 26.0, 0.9),
-                   foliage_dir=(0.62, -0.42, 0.66), foliage_shadow=0.8,
+                   foliage_dir=(0.62, -0.42, 0.66), foliage_shadow=0.88, leaf_card_scale=1.55,
                    fog=dict(color='#7590BE', start=28.0, falloff=190.0, maximum=0.82, height_ref=0.0, height_falloff=90.0),
                    gouache=True),
 }
@@ -135,7 +135,11 @@ def ng_toon_light():
         pm.inputs['From Min'].default_value = 0.7; pm.inputs['From Max'].default_value = 1.1
         pm.inputs['To Min'].default_value = 0.0; pm.inputs['To Max'].default_value = pa
         b.link(pq.outputs[0], pm.inputs['Value'])
-        ph = b.new('ShaderNodeMath', 320, -600, operation='MULTIPLY'); b.link(pm.outputs['Result'], ph.inputs[0]); b.link(hm.outputs['Result'], ph.inputs[1])
+        pf = b.new('ShaderNodeMapRange', 200, -900, label='pool fades far away'); pf.inputs['From Min'].default_value = 2.6
+        pf.inputs['From Max'].default_value = 4.5; pf.inputs['To Min'].default_value = 1.0; pf.inputs['To Max'].default_value = 0.0
+        b.link(sock(pl.outputs, 'Value'), pf.inputs['Value'])
+        pff = b.new('ShaderNodeMath', 260, -780, operation='MULTIPLY'); b.link(pm.outputs['Result'], pff.inputs[0]); b.link(pf.outputs['Result'], pff.inputs[1])
+        ph = b.new('ShaderNodeMath', 320, -600, operation='MULTIPLY'); b.link(pff.outputs[0], ph.inputs[0]); b.link(hm.outputs['Result'], ph.inputs[1])
         pmx = b.new('ShaderNodeMath', 320, -450, operation='MAXIMUM'); b.link(sa.outputs[0], pmx.inputs[0]); b.link(ph.outputs[0], pmx.inputs[1])
         sa = pmx
     one = b.new('ShaderNodeMath', 220, -250, operation='SUBTRACT'); one.inputs[0].default_value = 1.0; b.link(sa.outputs[0], one.inputs[1])
@@ -782,43 +786,59 @@ def gen_grass_texture(path, seed=5, w=256, h=256, ss=2):
     arr = np.dstack([hv, hv, hv, alpha])
     return _save_rgba(arr, path, os.path.basename(path))
 
-def paint_gouache_atlas(path, seed=1, size=1024, cells=2, margin=0.05):
-    """Our own 'square-brush gouache' leaf clumps (painted by code, no course texture used).
+def paint_gouache_atlas(path, seed=1, size=1024, cells=2, margin=0.04):
+    """Our own gouache leaf masses (painted by code, no course texture used), v2.
     Same 2x2 layout as the Map1 leaf atlas so it drops onto the Map1 card UVs.
-    Each clump = random-walk cluster of rotated flat-brush dabs; dry-brush edge = grain threshold;
-    R=G=B value (per-dab tone + bristle streaks), A = coverage."""
+    Each clump = random-walk cluster of 7-11 big rounded-square strokes (superellipse p 2.4-4), blotchy dry edge
+    (low-freq wobble + grain in a thin band), and its OWN light: upper-right strokes light, lower-left dark,
+    plus a per-stroke gradient and faint bristle streaks -> reads like a painted leaf mass, not pixels.
+    R=G=B value, A = coverage. (v1 = hard rectangles -> looked like pixel tiles, replaced after user feedback.)"""
     rng = np.random.default_rng(seed)
     S = size; cw = S // cells
     A = np.zeros((S, S), np.float32); V = np.zeros((S, S), np.float32)
     grain = rng.random((S, S)).astype(np.float32)
     inner = cw * (1 - 2 * margin) / 2
     yy, xx = np.mgrid[0:cw, 0:cw].astype(np.float32)
+    lx = (xx - cw / 2) / inner; ly = (yy - cw / 2) / inner          # ly > 0 = down in the image
     for ci in range(cells):
         for cj in range(cells):
-            lx = (xx - cw / 2) / inner; ly = (yy - cw / 2) / inner
-            pts = [(0.0, 0.0)]
-            for _ in range(int(rng.integers(12, 18))):
+            sl = (slice(cj * cw, (cj + 1) * cw), slice(ci * cw, (ci + 1) * cw))
+            sa, sv, sg = A[sl], V[sl], grain[sl]
+            wob = np.zeros_like(lx)
+            for _ in range(3):                                         # blotchy low-frequency edge wobble
+                f = rng.uniform(5, 11); a = rng.uniform(0, np.pi)
+                wob += np.sin(f * (lx * np.cos(a) + ly * np.sin(a)) + rng.uniform(0, 6.3))
+            wob /= 3
+            pts = [(0.0, 0.05)]
+            for _ in range(int(rng.integers(6, 10))):
                 bx, by = pts[int(rng.integers(len(pts)))]
-                a = rng.uniform(0, 2 * np.pi); st = rng.uniform(0.18, 0.34)
-                pts.append((float(np.clip(bx + np.cos(a) * st, -0.5, 0.5)), float(np.clip(by + np.sin(a) * st * 1.15, -0.55, 0.5))))
-            sa = A[cj * cw:(cj + 1) * cw, ci * cw:(ci + 1) * cw]; sv = V[cj * cw:(cj + 1) * cw, ci * cw:(ci + 1) * cw]
-            sg = grain[cj * cw:(cj + 1) * cw, ci * cw:(ci + 1) * cw]
+                a = rng.uniform(0, 2 * np.pi); st = rng.uniform(0.22, 0.36)
+                pts.append((float(np.clip(bx + np.cos(a) * st, -0.42, 0.42)), float(np.clip(by + np.sin(a) * st * 0.9, -0.45, 0.4))))
+            # paint back (dark, lower-left) to front (light, upper-right): sort by 'lit' coordinate
+            pts.sort(key=lambda p: p[0] * 0.6 - p[1] * 0.8)
+            n = len(pts)
             for k, (bx, by) in enumerate(pts):
-                small = k > len(pts) - 4                                    # a few small satellite dabs on the rim
-                w = rng.uniform(0.06, 0.1) if small else rng.uniform(0.15, 0.28); h = w * rng.uniform(0.6, 1.0) if small else rng.uniform(0.12, 0.25)
-                if small: bx, by = bx * 1.35, by * 1.35
-                r = rng.normal(0, 0.12)
+                w = rng.uniform(0.2, 0.32); h = w * rng.uniform(0.7, 1.05); r = rng.normal(0.35, 0.3)
+                pe = rng.uniform(2.4, 4.0)
                 c, s_ = np.cos(r), np.sin(r)
                 dx = lx - bx; dy = ly - by
-                u = dx * c + dy * s_; v = -dx * s_ + dy * c
-                d = np.maximum(np.abs(u) - w, np.abs(v) - h)            # box SDF (units of 'inner')
-                e = 0.07
-                streak = np.interp(v, np.linspace(-1, 1, 64), rng.random(64))     # bristle lines along the stroke
-                feather = np.clip((d + e * 0.2) / (e * 1.2), 0, 1)
-                cover = (d < -e * 0.2) | ((d < e) & (sg * (0.6 + 0.4 * streak) > feather))
-                tone = rng.uniform(0.5, 1.0) * (0.88 + 0.12 * streak)
-                sv[cover] = tone[cover] if np.ndim(tone) else tone
-                sa[cover] = 1.0
+                u = (dx * c + dy * s_) / w; v = (-dx * s_ + dy * c) / h
+                f = (np.abs(u) ** pe + np.abs(v) ** pe) ** (1 / pe)     # superellipse 'distance' (1 = edge)
+                edge = 1 + 0.16 * wob + 0.22 * (sg - 0.5) * (f > 0.85)
+                cover = f < edge
+                lit = np.clip(0.5 + 0.45 * (bx * 0.6 - by * 0.8) / 0.5, 0.15, 1.0)   # clump-level light
+                lit = 0.35 + 0.65 * (0.6 * lit + 0.4 * k / max(n - 1, 1))
+                grad = 0.12 * np.clip(u * 0.5 - v * 0.7, -1, 1)                  # stroke-level light
+                streak = np.interp(v, np.linspace(-1.2, 1.2, 48), rng.random(48))
+                tone = np.clip(lit + grad + 0.07 * (streak - 0.5), 0.2, 1.0)
+                sv[cover] = tone[cover]; sa[cover] = 1.0
+            # a few tiny flicks on the rim (painted leaf tips)
+            for _ in range(int(rng.integers(3, 7))):
+                a = rng.uniform(0, 2 * np.pi); rr = rng.uniform(0.42, 0.58)
+                px, py = np.cos(a) * rr, np.sin(a) * rr * 0.9
+                ta = a + np.pi / 2; qu = (lx - px) * np.cos(ta) + (ly - py) * np.sin(ta); qv = -(lx - px) * np.sin(ta) + (ly - py) * np.cos(ta)
+                m = (qu / 0.11) ** 2 + (qv / 0.045) ** 2 < 1                 # short stroke along the rim
+                sa[m] = 1.0; sv[m] = np.clip(0.5 + 0.4 * (px * 0.6 - py * 0.8), 0.25, 1.0)
     img = np.zeros((S, S, 4), np.float32)
     img[..., 0] = img[..., 1] = img[..., 2] = V; img[..., 3] = A
     return _save_rgba(img, path, os.path.basename(path))
@@ -977,7 +997,9 @@ def load_map1_tree(kind, src_coll):
     a = me.attributes.new('norm', 'FLOAT_VECTOR', 'CORNER'); a.data.foreach_set('vector', [x for v in cn for x in v])
     tex = os.path.join(MAP1_DIR, 'textures')
     leaf_tex = os.path.join(tex, f'T_N3_Leaf_{kind}.png')
-    if LOOK.get('gouache'):   # painterly square-brush clumps on the SAME Map1 cards (UV layout 2x2)
+    if LOOK.get('course_leaves') and os.path.exists(LOOK['course_leaves']):
+        leaf_tex = LOOK['course_leaves']      # Tawan ch.6/7 leaves_grid_collage (2x2, value+alpha) - local only, never committed
+    elif LOOK.get('gouache'):   # painterly square-brush clumps on the SAME Map1 cards (UV layout 2x2)
         gdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'textures'); os.makedirs(gdir, exist_ok=True)
         leaf_tex = os.path.join(gdir, f'T_GouacheLeaf_{kind}.png')
         paint_gouache_atlas(leaf_tex, seed=sum(map(ord, kind)))
@@ -995,5 +1017,6 @@ def place_map1_tree(kind, name, loc, rot_z=0.0, scale=1.0, coll=None, src_coll=N
     ob.location = loc; ob.rotation_euler = (0, 0, rot_z); ob.scale = (scale,) * 3
     if 'NPR_LeafFaceCamera' not in bpy.data.node_groups: ng_leaf_face_camera()
     leaf = [m for m in src.data.materials if 'Leaf' in m.name][0]
-    add_gn(ob, bpy.data.node_groups['NPR_LeafFaceCamera'], **{'Leaf Material': leaf, 'Roll Random': roll, 'Seed': seed, 'Card Scale': card_scale})
+    add_gn(ob, bpy.data.node_groups['NPR_LeafFaceCamera'], **{'Leaf Material': leaf, 'Roll Random': roll, 'Seed': seed,
+                                                          'Card Scale': card_scale * LOOK.get('leaf_card_scale', 1.0)})
     return ob

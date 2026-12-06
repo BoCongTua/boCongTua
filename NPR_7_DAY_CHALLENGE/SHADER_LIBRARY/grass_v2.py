@@ -24,6 +24,9 @@ from npr_lib import NB, sock, iface, fresh_group, hexlin
 
 GRASS_COLOR = [(0.10, '#CBCB1E'), (0.31, '#7AA324'), (0.61, '#386238'), (0.83, '#1F3933')]
 SHADOW = '#96A195'; SHADOW_FLOWER = '#9FB6BB'; GUST = '#D7F55D'; PETAL = '#F5EDAB'; CENTER = '#F5D04B'
+FLOWER_T = 0.94          # random.z above this -> flower card
+COURSE_GRASS = ''        # optional local path to the course grass atlas (Tawan ch.8 grass_2.png, 3x3, alpha only). Never committed.
+ATLAS_STYLE = 'tufts'   # 'tufts' (v002 spec look) | 'wisp' (v003b: long painterly flame-like blades, sunset look)
 
 # =====================================================================================  atlas painting
 def _blade(img, val, w, h, x0, base_w, height, bend, power, value, ss_h):
@@ -53,6 +56,19 @@ def paint_atlas(path, kind='grass', cols=3, rows=3, cell=(320, 560), seed=1, ss=
             for i in range(n):                       # back blades first (darker), front last
                 _blade(al, val, cw, ch, rng.uniform(0.3, 0.7), rng.uniform(0.035, 0.07), rng.uniform(0.45, 0.97),
                        rng.uniform(-0.3, 0.3), rng.uniform(0.8, 1.3), 0.7 + 0.3 * i / n, ss)
+        elif kind in ('wisp', 'wisp_tall'):
+            # painterly 'flame' tuft: dark mass at the root + many thin sharp blades fanning out, sharing one lean
+            tall = kind == 'wisp_tall'
+            _blade(al, val, cw, ch, 0.5, rng.uniform(0.16, 0.22), rng.uniform(0.22, 0.32), 0.0, 0.7, 0.45, ss)   # root mass
+            lean = rng.uniform(-0.22, 0.22)
+            n = rng.integers(10, 15) if tall else rng.integers(16, 25)
+            for i in range(n):
+                hgt = rng.uniform(0.75, 0.99) if tall else rng.uniform(0.4, 0.97) ** 0.8
+                x0 = 0.5 + rng.normal(0, 0.09)
+                bend = lean + (x0 - 0.5) * 1.4 + rng.normal(0, 0.12)   # fan out from the centre
+                bend = float(np.clip(bend, 0.1 - x0, 0.9 - x0))          # tip stays inside the atlas cell
+                _blade(al, val, cw, ch, x0, rng.uniform(0.012, 0.03), hgt, bend, rng.uniform(1.1, 1.7),
+                       0.55 + 0.45 * i / n, ss)
         elif kind == 'tall':
             n = rng.integers(2, 5)
             for i in range(n):
@@ -292,7 +308,7 @@ def _cell_uv(b, u, v, rx, cols, rows, x, y):
     c = b.new('ShaderNodeCombineXYZ', x + 840, y); b.link(uu, c.inputs['X']); b.link(vv, c.inputs['Y'])
     return c.outputs[0]
 
-def mat_grass(name, atlas_grass, atlas_tall, atlas_flower):
+def mat_grass(name, atlas_grass, atlas_tall, atlas_flower, grids=None, v_remap=(0.0, 1.0), soft_alpha=False):
     m = L.mat_new(name); m.use_transparent_shadow = True
     b = NB(m.node_tree)
     uv = b.new('ShaderNodeUVMap', -2600, 600, uv_map='UVMap'); su = b.new('ShaderNodeSeparateXYZ', -2450, 600); b.link(uv.outputs['UV'], su.inputs[0])
@@ -306,13 +322,18 @@ def mat_grass(name, atlas_grass, atlas_tall, atlas_flower):
     fu = b.new('ShaderNodeMix', -2150, 600); b.link(flip, sock(fu.inputs, 'Factor', 'VALUE'))
     b.link(su.outputs['X'], sock(fu.inputs, 'A', 'VALUE')); b.link(inv, sock(fu.inputs, 'B', 'VALUE'))
     U, V = sock(fu.outputs, 'Result', 'VALUE'), su.outputs['Y']
+    grids = grids or {'grass': (3, 3), 'tall': (4, 4), 'flower': (3, 3)}
+    if v_remap != (0.0, 1.0):    # crop the empty strip under painted tufts (course atlas): v' = v0 + v*(v1-v0)
+        V = _math(b, 'MULTIPLY_ADD', V, v_remap[1] - v_remap[0], x=-2300, y=800); V.node.inputs[2].default_value = v_remap[0]
+    VG = V
     tex = {}
-    for k, (img, cr, yy) in {'grass': (atlas_grass, (3, 3), 900), 'tall': (atlas_tall, (4, 4), 500), 'flower': (atlas_flower, (3, 3), 100)}.items():
+    for k, (img, yy) in {'grass': (atlas_grass, 900), 'tall': (atlas_tall, 500), 'flower': (atlas_flower, 100)}.items():
+        cr = grids[k]; V = VG if k != 'flower' else su.outputs['Y']
         cuv = _cell_uv(b, U, V, RX, cr[0], cr[1], -2000, yy)
         t = b.new('ShaderNodeTexImage', -1050, yy, image=img, extension='EXTEND'); b.link(cuv, t.inputs['Vector'])
         sp = b.new('ShaderNodeSeparateColor', -800, yy); b.link(t.outputs['Color'], sp.inputs[0])
         tex[k] = (sp.outputs['Red'], sp.outputs['Green'], t.outputs['Alpha'])
-    is_fl = _math(b, 'GREATER_THAN', RZ, 0.94, x=-800, y=-100)
+    is_fl = _math(b, 'GREATER_THAN', RZ, FLOWER_T, x=-800, y=-100)
     is_tall = _math(b, 'MULTIPLY', _math(b, 'GREATER_THAN', RY, 0.9, x=-950, y=-200), _math(b, 'SUBTRACT', 1.0, is_fl, x=-950, y=-300), x=-800, y=-250)
     def pick(i, x, y):
         a = b.new('ShaderNodeMix', x, y); b.link(is_tall, sock(a.inputs, 'Factor', 'VALUE'))
@@ -347,7 +368,12 @@ def mat_grass(name, atlas_grass, atlas_tall, atlas_flower):
     em = b.new('ShaderNodeEmission', 1050, 0); b.link(col, em.inputs['Color'])
     tr = b.new('ShaderNodeBsdfTransparent', 1050, -150)
     lp = b.new('ShaderNodeLightPath', 900, 400)
-    fac = _math(b, 'MULTIPLY', _math(b, 'GREATER_THAN', TA, 0.5, x=900, y=200), lp.outputs['Is Camera Ray'], x=1050, y=250)
+    if soft_alpha:   # course method: painted alpha drives the mix (soft brush edges), lightly crushed
+        am = b.new('ShaderNodeMapRange', 750, 200); am.inputs['From Min'].default_value = 0.2; am.inputs['From Max'].default_value = 0.6
+        b.link(TA, am.inputs['Value']); ain = am.outputs['Result']
+    else:
+        ain = _math(b, 'GREATER_THAN', TA, 0.5, x=900, y=200)
+    fac = _math(b, 'MULTIPLY', ain, lp.outputs['Is Camera Ray'], x=1050, y=250)
     mx = b.new('ShaderNodeMixShader', 1200, 0); b.link(fac, mx.inputs[0]); b.link(tr.outputs[0], mx.inputs[1]); b.link(em.outputs[0], mx.inputs[2])
     o = b.new('ShaderNodeOutputMaterial', 1400, 0); b.link(mx.outputs[0], o.inputs['Surface'])
     return m
@@ -380,7 +406,16 @@ def mat_ground(name='NPR_Ground_V2', mat=None, path_attr='path'):
 def setup(tex_dir, scale=0.19):
     """Create groups + painted atlases + materials. Needs npr_lib.build_all_groups() first (ToonLight, Fog)."""
     ng_grass_color(scale); ng_surface_deform()
-    g = paint_atlas(os.path.join(tex_dir, 'T_GrassV2_Atlas_Tufts.png'), 'grass', 3, 3, (320, 560), seed=11)
-    t = paint_atlas(os.path.join(tex_dir, 'T_GrassV2_Atlas_Tall.png'), 'tall', 4, 4, (200, 560), seed=12)
     f = paint_atlas(os.path.join(tex_dir, 'T_GrassV2_Atlas_Flowers.png'), 'flower', 3, 3, (320, 560), seed=13)
+    if COURSE_GRASS and os.path.exists(COURSE_GRASS):
+        # Tawan ch.8 method: one painted 3x3 grass collage, random cell per card, alpha as factor
+        img = bpy.data.images.load(COURSE_GRASS, check_existing=True); img.colorspace_settings.name = 'Non-Color'
+        return (mat_grass('NPR_GrassV2', img, img, f, grids={'grass': (3, 3), 'tall': (3, 3), 'flower': (3, 3)},
+                          v_remap=(0.1, 1.0), soft_alpha=True), mat_ground('NPR_Ground_V2'))
+    if ATLAS_STYLE == 'wisp':
+        g = paint_atlas(os.path.join(tex_dir, 'T_GrassV2_Atlas_Wisp.png'), 'wisp', 3, 3, (320, 560), seed=21)
+        t = paint_atlas(os.path.join(tex_dir, 'T_GrassV2_Atlas_WispTall.png'), 'wisp_tall', 4, 4, (200, 560), seed=22)
+    else:
+        g = paint_atlas(os.path.join(tex_dir, 'T_GrassV2_Atlas_Tufts.png'), 'grass', 3, 3, (320, 560), seed=11)
+        t = paint_atlas(os.path.join(tex_dir, 'T_GrassV2_Atlas_Tall.png'), 'tall', 4, 4, (200, 560), seed=12)
     return mat_grass('NPR_GrassV2', g, t, f), mat_ground('NPR_Ground_V2')

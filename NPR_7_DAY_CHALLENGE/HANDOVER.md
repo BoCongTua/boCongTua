@@ -25,3 +25,9 @@ Skill notes: `MASTER_SKILLS/SKILL_GrassV2_CoDai.md`, `MASTER_SKILLS/SKILL_LeafFa
 `npr_lib.set_look('sunset')` phải gọi **trước** `build_all_groups()`. Một dict điều khiển: sun_tint, shadow_mul, cloud, pool (x,y,r,amount), fog, gouache, foliage_dir.
 Lưu ý: nắng thấp từ bên trái bị đồi trái 22 m che cả thung lũng (bóng ~70 m) → v003 để nắng ngược sáng phía sau-phải dọc trục thung lũng.
 Tài liệu khoá Coloso (Tawan Sunflower) trên Drive user: **không** copy/commit vào repo (điều khoản khoá học cấm chia sẻ cho bên thứ ba).
+
+## Texture khoá học (v003c/d)
+`NPR_7_DAY_CHALLENGE/COURSE_LOCAL/` (bị gitignore): cần `c08_grass_2.png` và `c06_leaves_grid_collage.png`, tải từ Drive của user (Tawan Sunflower c08 / c06).
+- Có hai file này: `--look sunset` dùng lá và cỏ của bài 7–8.
+- Không có: build tự quay về atlas tự vẽ (`T_GrassV2_Atlas_Wisp`, `T_GouacheLeaf_*`).
+- Tuyệt đối không commit hoặc pack các file này vào .blend.

@@ -37,7 +37,7 @@ def build(scene, kuwahara=4, bloom=0.35, look='noon'):
     except Exception: pass
     lifts = [x for x in cb.inputs if x.name == 'Lift' and x.type == 'RGBA']
     gains = [x for x in cb.inputs if x.name == 'Gain' and x.type == 'RGBA']
-    if lifts: lifts[0].default_value = (0.97, 1.0, 1.10, 1) if dusk else (1.0, 1.01, 1.05, 1)   # dusk: cool blue shadows
+    if lifts: lifts[0].default_value = (0.99, 1.0, 1.02, 1) if dusk else (1.0, 1.01, 1.05, 1)   # dusk: cool blue shadows
     if gains: gains[0].default_value = (1.07, 1.0, 0.90, 1) if dusk else (1.03, 1.01, 0.97, 1)  # dusk: warm golden highlights
     Lk.new(cur, cb.inputs['Image']); cur = cb.outputs['Image']
     # vignette: ellipse mask -> blur -> multiply

@@ -1,5 +1,31 @@
 # QUALITY_REVIEW
 
+## Day01 v003d — feedback: "chưa đủ đẹp, thay lá cây và cỏ" → "cỏ … bài 7 8" → "phía sau còn quá đơn giản"
+Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_v003d.png` · Blend `05_blender/DAY01_ValleyHouse_v003d.blend` · so sánh `08_breakdown/BD_v003_to_v003d_leaves_grass_background.png`
+- **Lá (bài 6/7 Tawan):** texture `leaves_grid_collage` (2×2) của khoá đặt lên card cây Map1. Nhận xét: v003 dùng atlas gouache tự vẽ, trông như pixel vuông.
+- **Cỏ (bài 8 Tawan):** atlas vẽ tay `grass_2` (3×3).
+  - Mỗi card chọn ngẫu nhiên một ô; alpha dùng làm hệ số trộn (mép cọ mềm).
+  - Màu lấy từ Grass Color dùng chung với mặt đất. Bóng chuyển sang ô-liu ấm thay vì xám xanh, hoa giảm còn khoảng 1.5%.
+- **Texture khoá học** chỉ nằm ở `COURSE_LOCAL/` (gitignore, không pack vào .blend) theo điều khoản Coloso. Nếu không có thư mục này, build tự quay về atlas tự vẽ.
+- **Hậu cảnh:**
+  - Hàng rào cây và cây lẻ trên sườn sau nhà.
+  - Dãy núi tầm trung.
+  - Vũng sáng mờ dần ở xa, nên cánh đồng xa bắt nắng vàng.
+  - Dải mây hồng và đàn chim về tổ.
+
+| Tiêu chí | v003 | v003d | Lý do |
+|---|---|---|---|
+| Composition (20) | 17 | **18** | Hậu cảnh có 4–5 lớp chiều sâu (FG cỏ → nhà → cánh đồng + cây → rừng → núi giữa → núi xa → mây) |
+| Lighting (15) | 13 | 13 | |
+| Color (10) | 9 | 9 | Bóng cỏ ô-liu đúng tham chiếu; mây hồng hơi đậm |
+| Modeling (15) | 10 | 10 | |
+| Shader (15) | 14 | 14 | Cỏ/lá theo đúng bài 7–8 (collage selector, alpha factor, Grass Color dùng chung) |
+| Storytelling (10) | 9 | 9 | Thêm chim về tổ lúc chiều |
+| NPR style (10) | 9 | **10** | Tán cây và cỏ đọc như tranh vẽ tay |
+| Optimization (5) | 4 | 4 | Render 1920 16spp: 4m40s CPU |
+| **Tổng** | 85 | **87** | Chưa đạt 90: sườn phải sau cây vẫn tối trơn, mây còn phẳng, chưa có khói bếp |
+| | | | **Lưu ý ghi nguồn:** lá và cỏ dùng texture của khoá. Khi đăng ảnh: "Coloso – Tawan Sunflower 例題の実習" |
+
 ## Day01 v003 — beauty pass "hoàng hôn" (feedback: "chưa đủ đẹp ý là cảnh" + ảnh cảnh mong muốn)
 Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_final_v003.png` (hero, CAM_D) · phụ: `..._CamC_sunset_v003.png`
 So sánh: `08_breakdown/BD_v002noon_vs_v003sunset_CamC.png`, `BD_beautypass_iterations_CamD.png`, `BD_sunset_lighting_fixes_CamC.png`
