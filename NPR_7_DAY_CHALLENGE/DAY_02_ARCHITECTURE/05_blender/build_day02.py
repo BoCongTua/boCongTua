@@ -23,6 +23,7 @@ ap.add_argument('--samples', type=int, default=8); ap.add_argument('--out', defa
 ap.add_argument('--save', default=''); ap.add_argument('--quick', action='store_true')
 ap.add_argument('--renderpass', default='beauty'); ap.add_argument('--outline', type=int, default=1)
 ap.add_argument('--comp', type=int, default=1); ap.add_argument('--grass', type=float, default=1.0)
+ap.add_argument('--baked', default='', help='SM_MillBakery.blend from bake_mill.py: swap the procedural mill for the baked asset')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 TEX = os.path.join(ROOT, 'SHADER_LIBRARY', 'textures')
 
@@ -137,6 +138,17 @@ for i in range(70):
 # ================================================================ hero building
 import mill_kit as MK
 mill = MK.build(L, C_ARCH, (0, 0, 0.0), 0.0, outline=bool(args.outline))
+if args.baked:      # game-asset check: same scene, mill = 1 mesh + 1 baked texture (smoke stays procedural)
+    for ob in C_ARCH.objects:
+        if ob.type == 'MESH' and not ob.name.startswith('OvenSmoke'): ob.hide_render = True; ob.hide_viewport = True
+    with bpy.data.libraries.load(os.path.abspath(args.baked), link=False) as (src, dst): dst.objects = ['SM_MillBakery']
+    sm = dst.objects[0]; C_ARCH.objects.link(sm)
+    for m in sm.data.materials:      # use this scene's NPR groups (morning tints), not the copies stored in the asset file
+        for n in m.node_tree.nodes:
+            if n.bl_idname == 'ShaderNodeGroup' and n.node_tree and n.node_tree.name.startswith('NPR_Surface'):
+                n.node_tree = bpy.data.node_groups['NPR_Surface']
+    sm.data.materials[2] = MK.M['outline']     # scene outline material (shadow-ray transparent)
+    sm.modifiers['Outline'].show_render = bool(args.outline)
 
 # stone arch bridge over the stream on the path
 BR = Vector((6.1, -11.2, 0))
@@ -198,7 +210,7 @@ def look_cam(name, pos, target, lens, shift_y=0.0):
 CAMS = {
     'HERO': look_cam('CAM_HERO_Stream34', (15.5, -19.5, H(15.5, -19.5) + 3.4), (1.4, 0.5, 4.2), 30, 0.05),
     'CLOSE': look_cam('CAM_CLOSE_Shopfront', (-0.2, -11.0, 2.5), (-0.5, -3.0, 3.1), 38),
-    'SIDE': look_cam('CAM_SIDE_Wheel', (11.5, 3.5, 2.4), (4.6, 0.4, 3.0), 35),
+    'SIDE': look_cam('CAM_SIDE_Wheel', (17.0, -7.5, H(17.0, -7.5) + 3.0), (3.6, 1.0, 4.3), 28),
 }
 scene.camera = CAMS[args.cam]
 

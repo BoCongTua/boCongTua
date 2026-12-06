@@ -98,8 +98,13 @@ def materials():
     M['outline'] = L.mat_new('NPR_Outline')
     b = L.NB(M['outline'].node_tree)
     em = b.new('ShaderNodeEmission', 0, 0); em.inputs['Color'].default_value = L.hexlin('#3B2A2A'); em.inputs['Strength'].default_value = 1.0
-    o = b.new('ShaderNodeOutputMaterial', 200, 0); b.link(em.outputs[0], o.inputs['Surface'])
-    M['outline'].use_backface_culling = True
+    # the hull is a closed shell 3 cm outside the mesh: if it casts shadows the whole building sits in its own shadow
+    # -> transparent for shadow rays (EEVEE + Cycles), visible only to the camera
+    lp = b.new('ShaderNodeLightPath', -200, 200); tr = b.new('ShaderNodeBsdfTransparent', 0, -120)
+    mx = b.new('ShaderNodeMixShader', 120, 0); b.link(lp.outputs['Is Shadow Ray'], mx.inputs['Fac'])
+    b.link(em.outputs[0], mx.inputs[1]); b.link(tr.outputs[0], mx.inputs[2])
+    o = b.new('ShaderNodeOutputMaterial', 300, 0); b.link(mx.outputs[0], o.inputs['Surface'])
+    M['outline'].use_backface_culling = True; M['outline'].use_backface_culling_shadow = True
     M['plaster'] = P(None, '#F3E8D2', '#E2D1B2', scale=2.4, stretch=(1.4, 1.4, 0.32), grad=(1.1, 2.2, '#C7B394', 0.55),
                      patches=dict(c1='#C07A5C', c2='#A8664E', mortar_hex='#D9C8A8', scale=0.7, thresh=0.64, zmin=1.4),
                      shadow_tint=(0.58, 0.6, 0.84, 1), soft=0.1, term=0.25, ao=0.5); M['plaster'].name = 'NPR_Mill_Plaster'
