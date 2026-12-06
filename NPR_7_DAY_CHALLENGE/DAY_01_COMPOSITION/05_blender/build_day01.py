@@ -22,6 +22,7 @@ ap.add_argument('--samples', type=int, default=8); ap.add_argument('--out', defa
 ap.add_argument('--save', default=''); ap.add_argument('--grass', type=float, default=1.0)
 ap.add_argument('--norender', action='store_true'); ap.add_argument('--comp', type=int, default=1)
 ap.add_argument('--frame', type=int, default=1)
+ap.add_argument('--renderpass', default='beauty', help='beauty | wire | base | light  (breakdown passes, see section 8 of the master prompt)')
 ap.add_argument('--look', default='noon', help='noon (v001/v002) | sunset (v003, golden-hour beauty pass)')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
@@ -529,6 +530,28 @@ scene.view_settings.view_transform = 'Standard'; scene.view_settings.look = 'Non
 scene.view_settings.exposure = 0; scene.view_settings.gamma = 1
 r.film_transparent = False; r.filter_size = 1.2
 scene.frame_set(args.frame)
+
+if args.renderpass != 'beauty':
+    # breakdown passes: no compositor, so each pass shows the raw shader stage
+    args.comp = 0
+    if args.renderpass == 'wire':
+        wm = bpy.data.materials.new('BD_Wireframe'); b = L.NB(wm.node_tree); wm.node_tree.nodes.clear()
+        wf = b.new('ShaderNodeWireframe', -400, 0, use_pixel_size=True); wf.inputs['Size'].default_value = 1.0
+        mx = b.new('ShaderNodeMix', -200, 0, data_type='RGBA')
+        b.link(wf.outputs['Fac'], L.sock(mx.inputs, 'Factor', 'VALUE'))
+        L.sock(mx.inputs, 'A', 'RGBA').default_value = L.hexlin('#2E3240'); L.sock(mx.inputs, 'B', 'RGBA').default_value = L.hexlin('#F2E6CF')
+        em = b.new('ShaderNodeEmission', 0, 0); b.link(L.sock(mx.outputs, 'Result', 'RGBA'), em.inputs['Color'])
+        o = b.new('ShaderNodeOutputMaterial', 200, 0); b.link(em.outputs[0], o.inputs['Surface'])
+        bpy.context.view_layer.material_override = wm
+    else:
+        ng = bpy.data.node_groups['NPR_Surface']
+        em = next(n for n in ng.nodes if n.bl_idname == 'ShaderNodeEmission')
+        gi = next(n for n in ng.nodes if n.bl_idname == 'NodeGroupInput')
+        if args.renderpass == 'base':      # flat albedo of every NPR_Surface material (before light/shadow)
+            ng.links.new(gi.outputs['Base Color'], em.inputs['Color'])
+        else:                              # 'light': the toon step result (white = lit, black = shadow) incl. pool/cloud cookies + point lights
+            st = next(n for n in ng.nodes if n.label == 'Toon step')
+            ng.links.new(st.outputs['Result'], em.inputs['Color'])
 
 if args.comp:
     sys.path.insert(0, HERE)

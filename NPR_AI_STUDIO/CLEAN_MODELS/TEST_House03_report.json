@@ -1,0 +1,69 @@
+{
+ "input": "SM_House03_MossCottage_Hana.blend",
+ "object": "SM_House03_MossCottage_Hana",
+ "tris_before": 30048,
+ "verts_before": 16618,
+ "bbox_before": [
+  [
+   -3.0721652507781982,
+   -3.549999952316284,
+   0.0
+  ],
+  [
+   5.806127548217773,
+   3.1920905113220215,
+   6.898205757141113
+  ]
+ ],
+ "nonmanifold_before": 0,
+ "boundary_before": 0,
+ "degenerate_before": 0,
+ "merge_by_distance": "skipped (would fuse separate parts -> non-manifold)",
+ "loose_removed": 0,
+ "decimate": [
+  "planar 5deg: 30048 -> 22524 tris",
+  "collapse 0.67 REJECTED (non-manifold 0 -> 122, bbox shrink 0.0 %) - needs manual retopo"
+ ],
+ "silhouette_bbox_shrink": 0.0,
+ "warning": "above target tris: collapse would break topology; retopologise by hand or raise --target-tris",
+ "uv": "kept: UVMap",
+ "uv_islands": 4677,
+ "tris_after": 22524,
+ "verts_after": 12856,
+ "nonmanifold_after": 0,
+ "boundary_after": 0,
+ "degenerate_after": 0,
+ "bbox_after": [
+  [
+   -3.0746700763702393,
+   -3.549999952316284,
+   -0.00032796873711049557
+  ],
+  [
+   5.820230484008789,
+   3.1920905113220215,
+   6.898205757141113
+  ]
+ ],
+ "materials": [
+  "M_Hana_Stone",
+  "M_Hana_StoneDark",
+  "M_Hana_StoneMoss",
+  "M_Hana_Plaster",
+  "M_Hana_Timber",
+  "M_Hana_TimberLight",
+  "M_Hana_TimberPale",
+  "M_Hana_MossRoof",
+  "M_Hana_MossRoofDark",
+  "M_Hana_Moss",
+  "M_Hana_Window",
+  "M_Hana_Leaf",
+  "M_Hana_LeafDark",
+  "M_Hana_Grass",
+  "M_Hana_Flower",
+  "M_Hana_FlowerW",
+  "M_Hana_FlowerP",
+  "M_Hana_Pot",
+  "M_Hana_Iron"
+ ]
+}
