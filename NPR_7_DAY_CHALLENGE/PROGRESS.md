@@ -2,7 +2,7 @@
 
 | Ngày | Chủ đề | Trạng thái | Render | Điểm |
 |---|---|---|---|---|
-| D1 | Composition & Storytelling — nhà nhỏ trong thung lũng | **Xong v003f** (hoàng hôn + lá/cỏ bài 7–8 + hậu cảnh nhiều lớp + nhà chi tiết, khói bếp, đèn cửa sổ) | `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_v003f.png` | 91 (v003d: 87, v003: 85, v002: 80, v001: 77) |
+| D1 | Composition & Storytelling — nhà nhỏ trong thung lũng | **Xong v003g** (hoàng hôn, lá/cỏ bài 7–8, hậu cảnh nhiều lớp, nhà chi tiết + khói bếp + đèn cửa sổ, vũng nắng tiền cảnh, mây có khối) | `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_v003g.png` | 92 (v003f: 91, v003d: 87, v003: 85, v002: 80, v001: 77) |
 | D2 | NPR Architecture — nhà cổ tích ven sông | Chưa bắt đầu | — | — |
 | D3 | Stylized Nature — rừng anime có gió | Chưa bắt đầu | — | — |
 | D4 | Advanced NPR Water (node group tái sử dụng) | Chưa bắt đầu | — | — |

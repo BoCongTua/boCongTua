@@ -1,6 +1,8 @@
 # REPORT — DAY 01: Composition & Visual Storytelling — "Ngôi nhà nhỏ trong thung lũng"
 
-**Final v003f** (nhà chi tiết + khói bếp + đèn cửa sổ + sân vườn): `07_render/final/DAY01_ValleyHouse_CamD_sunset_v003f.png` + cận nhà `..._CamH_house_v003f.png` · Blend `05_blender/DAY01_ValleyHouse_v003f.blend` · **91/100**
+**Final v003g** (vũng nắng tiền cảnh + mây có khối + khói tự nhiên hơn): `07_render/final/DAY01_ValleyHouse_CamD_sunset_v003g.png` · Blend `05_blender/DAY01_ValleyHouse_v003g.blend` · **92/100**
+
+**v003f** (nhà chi tiết + khói bếp + đèn cửa sổ + sân vườn): `07_render/final/DAY01_ValleyHouse_CamD_sunset_v003f.png` + cận nhà `..._CamH_house_v003f.png` · Blend `05_blender/DAY01_ValleyHouse_v003f.blend` · **91/100**
 
 **Final v003** (beauty pass hoàng hôn, sau feedback "chưa đủ đẹp" + ảnh cảnh mong muốn): `07_render/final/DAY01_ValleyHouse_CamD_sunset_final_v003.png` · Blend `05_blender/DAY01_ValleyHouse_v003_sunset.blend` · chạy lại: `build_day01.py --look sunset --cam D`
 

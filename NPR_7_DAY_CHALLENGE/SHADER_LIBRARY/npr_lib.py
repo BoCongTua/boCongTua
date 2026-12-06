@@ -139,6 +139,21 @@ def ng_toon_light():
         pf.inputs['From Max'].default_value = 4.5; pf.inputs['To Min'].default_value = 1.0; pf.inputs['To Max'].default_value = 0.0
         b.link(sock(pl.outputs, 'Value'), pf.inputs['Value'])
         pff = b.new('ShaderNodeMath', 260, -780, operation='MULTIPLY'); b.link(pm.outputs['Result'], pff.inputs[0]); b.link(pf.outputs['Result'], pff.inputs[1])
+        if LOOK.get('pool2'):
+            # second, smaller sun patch (light breaking through the clouds onto the foreground) -> rhythm dark/lit/dark/lit
+            qx, qy, qr, qe = LOOK['pool2']
+            qd = b.new('ShaderNodeVectorMath', -340, -1050, operation='SUBTRACT'); qd.inputs[1].default_value = (qx, qy, 0)
+            b.link(geo.outputs['Position'], qd.inputs[0])
+            qs = b.new('ShaderNodeVectorMath', -200, -1050, operation='MULTIPLY'); qs.inputs[1].default_value = (1 / (qr * qe), 1 / qr, 0)
+            b.link(qd.outputs[0], qs.inputs[0])
+            ql = b.new('ShaderNodeVectorMath', -60, -1050, operation='LENGTH'); b.link(qs.outputs[0], ql.inputs[0])
+            qq = b.new('ShaderNodeMath', 80, -1050, operation='ADD'); b.link(sock(ql.outputs, 'Value'), qq.inputs[0]); b.link(pj.outputs[0], qq.inputs[1])
+            qm = b.new('ShaderNodeMapRange', 200, -1050, interpolation_type='SMOOTHSTEP', label='second sun patch')
+            qm.inputs['From Min'].default_value = 0.75; qm.inputs['From Max'].default_value = 1.1
+            qm.inputs['To Min'].default_value = 0.0; qm.inputs['To Max'].default_value = 1.0
+            b.link(qq.outputs[0], qm.inputs['Value'])
+            pmin = b.new('ShaderNodeMath', 300, -900, operation='MINIMUM'); b.link(pff.outputs[0], pmin.inputs[0]); b.link(qm.outputs['Result'], pmin.inputs[1])
+            pff = pmin
         ph = b.new('ShaderNodeMath', 320, -600, operation='MULTIPLY'); b.link(pff.outputs[0], ph.inputs[0]); b.link(hm.outputs['Result'], ph.inputs[1])
         pmx = b.new('ShaderNodeMath', 320, -450, operation='MAXIMUM'); b.link(sa.outputs[0], pmx.inputs[0]); b.link(ph.outputs[0], pmx.inputs[1])
         sa = pmx

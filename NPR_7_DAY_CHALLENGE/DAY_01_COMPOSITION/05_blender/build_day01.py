@@ -117,7 +117,8 @@ if SUNSET:
     GV2.GRASS_COLOR = [(0.10, '#F2C24A'), (0.31, '#E3A83A'), (0.61, '#BFA046'), (0.83, '#8C8A40')]
     GV2.SHADOW = '#6E88C8'; GV2.SHADOW_FLOWER = '#7A8CC0'; GV2.GUST = '#FFE08A'   # gold x this = olive shadow (not blue-grey)
     GV2.FLOWER_T = 0.985
-    GV2.ATLAS_STYLE = 'wisp'   # v003b: long painterly flame-like blades (user: 'thay la cay di va co')
+    GV2.ATLAS_STYLE = 'wisp'
+    LOOK['pool2'] = (-17.0, -9.0, 4.0, 2.2)   # v003g: sun patch breaking through onto the foreground slope (x, y, r, stretch x)   # v003b: long painterly flame-like blades (user: 'thay la cay di va co')
 # v003c (user: 'co ... bai 7 8'): Tawan course ch.7/8 textures if the user's course files are present LOCALLY.
 # COURSE_LOCAL/ is gitignored (Coloso terms: no disclosure) -> without it the build falls back to our own painted atlases.
 COURSE = os.path.join(ROOT, 'COURSE_LOCAL')
@@ -152,6 +153,36 @@ M_CLOUD = (L.mat_npr('NPR_Cloud', '#F6E4DA', shadow_tint=(0.86, 0.72, 0.9, 1), l
            if SUNSET else
            L.mat_npr('NPR_Cloud', '#FBF6EC', shadow_tint=(0.78, 0.8, 0.95, 1), light_tint=(1.0, 0.99, 0.96, 1), step=0.12, soft=0.18, term=0.1, ao=0.0))
 M_CLOUD.node_tree.nodes['Group'].inputs['Fog Amount'].default_value = 0.25
+if SUNSET:   # v003g: backlit cumulus = rose-lavender body, lighter warm tops, golden 'silver lining' on the rim
+    def mat_cloud_sunset(m):
+        m.node_tree.nodes.clear(); b = L.NB(m.node_tree)
+        tc = b.new('ShaderNodeTexCoord', -1200, 0)
+        sz = b.new('ShaderNodeSeparateXYZ', -1000, 0); b.link(tc.outputs['Generated'], sz.inputs[0])
+        nz = b.new('ShaderNodeTexNoise', -1000, -250); nz.inputs['Scale'].default_value = 3.0; nz.inputs['Detail'].default_value = 3
+        b.link(tc.outputs['Generated'], nz.inputs['Vector'])
+        gz = b.new('ShaderNodeMath', -820, 0, operation='MULTIPLY_ADD'); gz.inputs[1].default_value = 0.35; gz.inputs[2].default_value = -0.17
+        b.link(nz.outputs['Factor'], gz.inputs[0])
+        gz2 = b.new('ShaderNodeMath', -680, 0, operation='ADD'); b.link(sz.outputs['Z'], gz2.inputs[0]); b.link(gz.outputs[0], gz2.inputs[1])
+        cr = b.new('ShaderNodeValToRGB', -520, 0); e = cr.color_ramp.elements
+        e[0].position = 0.1; e[0].color = L.hexlin('#CDB0C6'); e[1].position = 0.75; e[1].color = L.hexlin('#FBEDE3')
+        mid = e.new(0.42); mid.color = L.hexlin('#EACBD0')
+        b.link(gz2.outputs[0], cr.inputs['Factor'])
+        lw = b.new('ShaderNodeLayerWeight', -820, -450); lw.inputs['Blend'].default_value = 0.45
+        rim = b.new('ShaderNodeMapRange', -620, -450, interpolation_type='SMOOTHSTEP')
+        rim.inputs['From Min'].default_value = 0.42; rim.inputs['From Max'].default_value = 0.68
+        b.link(lw.outputs['Facing'], rim.inputs['Value'])
+        rz = b.new('ShaderNodeMath', -460, -450, operation='MULTIPLY'); b.link(rim.outputs['Result'], rz.inputs[0]); b.link(sz.outputs['Z'], rz.inputs[1])
+        rc = b.new('ShaderNodeMix', -300, -450, data_type='RGBA', blend_type='MULTIPLY'); L.sock(rc.inputs, 'Factor', 'VALUE').default_value = 1
+        L.sock(rc.inputs, 'A', 'RGBA').default_value = (1.6, 1.0, 0.45, 1)
+        rf = b.new('ShaderNodeCombineColor', -460, -650); b.link(rz.outputs[0], rf.inputs[0]); b.link(rz.outputs[0], rf.inputs[1]); b.link(rz.outputs[0], rf.inputs[2])
+        b.link(rf.outputs[0], L.sock(rc.inputs, 'B', 'RGBA'))
+        g = b.new('ShaderNodeGroup', 0, 0); g.node_tree = bpy.data.node_groups['NPR_Surface']
+        b.link(cr.outputs['Color'], g.inputs['Base Color']); b.link(L.sock(rc.outputs, 'Result', 'RGBA'), g.inputs['Emission'])
+        g.inputs['Shadow Tint'].default_value = (0.98, 0.88, 0.96, 1); g.inputs['Light Tint'].default_value = (1.05, 0.9, 0.76, 1)
+        g.inputs['Step'].default_value = 0.12; g.inputs['Softness'].default_value = 0.2; g.inputs['Terminator'].default_value = 0.15
+        g.inputs['AO Strength'].default_value = 0.25; g.inputs['Fog Amount'].default_value = 0.25
+        o = b.new('ShaderNodeOutputMaterial', 300, 0); b.link(g.outputs['Shader'], o.inputs['Surface'])
+    mat_cloud_sunset(M_CLOUD)
 M_FAR = L.mat_npr('NPR_FarTree', '#4A6A66' if SUNSET else '#4F8A4A', step=0.18, soft=0.12, term=0.15, ao=0.2)
 M_MTN = L.mat_npr('NPR_Mountain', '#7286B0' if SUNSET else '#5E8E6A', step=0.2, soft=0.15, term=0.1, ao=0.0)
 
@@ -246,6 +277,8 @@ sign = append_obj('SM_Signpost_Hana.blend', 'SM_Signpost_Hana', (5.4, 4.0), math
 bench = append_obj('SM_StoneBench_Hana.blend', 'SM_StoneBench_Hana', (-10.5, 8.5), math.radians(-150), 0.9, hole=1.4)
 stones = append_obj('SM_MossStones_Hana.blend', 'SM_MossStones_Hana', (-3.4, 13.5), math.radians(40), 0.9, hole=1.6)
 stones2 = append_obj('SM_MossStones_Hana.blend', 'SM_MossStones_Hana', (4.8, 20.0), math.radians(200), 0.75, hole=1.4)
+if SUNSET:   # v003g: foreground slope accents (catch the second sun patch)
+    fgst = append_obj('SM_MossStones_Hana.blend', 'SM_MossStones_Hana', (-14.8, -4.6), math.radians(70), 1.15, hole=1.9)
 hay = append_obj('SM_Haystack_Hana.blend', 'SM_Haystack_Hana', (21.5, 41.5), math.radians(-20), 0.9, hole=2.4)
 
 # flower cluster source (user's MeadowLab file)
@@ -379,6 +412,10 @@ map1_tree('Tree_Well_Willow', 'Willow', 22.5, 33.0, 0.95, 1.6, seed=21)
 for i, (bx, by, br) in enumerate([(1.5, 33.0, 0.9), (12.0, 37.5, 1.0), (-1.0, 29.5, 0.7), (9.0, 28.6, 0.6), (-9.0, 6.5, 0.8), (7.8, 5.2, 0.7), (-7.5, 22.0, 1.1)]):
     bush('Bush_%02d' % i, bx, by, br, M_LEAF_A if i % 2 else M_LEAF_B, seed=40 + i)
     PROP_HOLES.append((bx, by, br * 0.9))
+if SUNSET:   # v003g: foreground slope bushes next to the mossy stones (second sun patch)
+    for i, (bx, by, br) in enumerate([(-13.2, -3.6, 0.7)]):
+        bush('Bush_FG_%d' % i, bx, by, br, M_LEAF_B if i else M_LEAF_A, seed=90 + i)
+        PROP_HOLES.append((bx, by, br * 0.9))
 
 # far trees: Map1 trees (linked mesh, native leaf orientation) scattered on hill slopes via forestmask
 C_FAR = bpy.data.collections.new('SRC_FarTrees'); C_HIDDEN.children.link(C_FAR)

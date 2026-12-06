@@ -1,5 +1,30 @@
 # QUALITY_REVIEW
 
+## Day01 v003g — feedback: "nâng lên 100" (sửa 3 điểm bị trừ của v003f)
+Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_v003g.png` · Blend `05_blender/DAY01_ValleyHouse_v003g.blend` · cận nhà vẫn là `..._CamH_house_v003f.png`
+So sánh: `08_breakdown/BD_v003f_vs_v003g_CamD.png`
+- **Tiền cảnh trái không còn đơn điệu:**
+  - Thêm vũng nắng thứ hai (`LOOK['pool2']`, ellipse kéo dài theo x) trên sườn đồi, tạo nhịp tối → sáng → tối → nhà sáng.
+  - Đặt cụm đá rêu và một bụi cây trong vũng nắng làm điểm dừng mắt.
+- **Mây bớt phẳng** (`mat_cloud_sunset`):
+  - Chuyển màu theo Generated Z: đáy hồng tím, đỉnh kem ấm, mép được phá bằng noise.
+  - Viền vàng ngược nắng bằng LayerWeight × Z.
+  - Shadow tint sáng hơn nên mây có khối tròn.
+- **Khói bớt đều:** kích thước và độ dẹt từng cụm ngẫu nhiên; nửa trên tản ra; cột ngắn hơn.
+  - Đã thử thêm khoảng hở và cụm khói rời, nhưng ở 6–16 spp chúng thành chấm nhiễu nên đã bỏ.
+
+| Tiêu chí | v003f | v003g | Lý do |
+|---|---|---|---|
+| Composition (20) | 18 | **19** | Sườn trái có nhịp sáng/tối và điểm dừng mắt. Trừ: nhà vẫn nhỏ trong khung hero |
+| Lighting (15) | 14 | 14 | Trừ: không có GI/bounce thật, ánh sáng phụ là giả lập |
+| Color (10) | 9 | 9 | Mây đã có khối nhưng vẫn ngả tím hồng; bụi cây tiền cảnh hơi xanh lạnh so với bảng màu |
+| Modeling (15) | 12 | 12 | Thân nhà là asset thư viện, chi tiết bằng primitive; chưa có hero model tự dựng (Tripo 401) |
+| Shader (15) | 14 | 14 | Chưa có line-art/outline pass, nét vẽ ở mép vật thể chưa đều như tranh tay |
+| Storytelling (10) | 10 | 10 | |
+| NPR style (10) | 10 | 10 | |
+| Optimization (5) | 4 | 4 | 1920 16 spp khoảng 5 phút CPU, chưa tối ưu instancing của đạo cụ |
+| **Tổng** | 91 | **92** | **Không chấm 100**: các điểm còn thiếu (model nhà tự dựng, line-art pass, GI) cần thêm hạng mục mới, không thể đạt bằng tinh chỉnh |
+
 ## Day01 v003f — feedback: "nhà quá sơ sài" → "nâng cấp cảnh" → "nhà chưa đủ chi tiết" → "chấm điểm"
 Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_v003f.png` (hero) · cận nhà `..._CamH_house_v003f.png` · Blend `05_blender/DAY01_ValleyHouse_v003f.blend`
 So sánh: `08_breakdown/BD_v003f_house_detail_steps_CamH.png` (trước → v003e → v003f) · Code: `05_blender/house_plus.py` · Skill: `MASTER_SKILLS/SKILL_CottageUpgrade_PaintedWalls_Smoke_LightSpill.md`

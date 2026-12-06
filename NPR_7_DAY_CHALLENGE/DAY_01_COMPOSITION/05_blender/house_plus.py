@@ -210,17 +210,21 @@ def build(house, npr_lib, coll, prop_holes, ground_z=0.1):
     prim('cylinder', 'Chimney_Pot', (cx + 0.12, cy - 0.05, 6.88), (0.16, 0.16, 0.34), mats=[M_CAP], coll=coll, parent=house,
          vertices=10, radius=1, depth=1)
     top = Vector((cx + 0.12, cy - 0.05, 7.1)); wind = Vector((1.0, 0.25, 0.0)).normalized()
-    n_puff = 24
+    n_puff = 26
+    sr = random.Random(77)
     for i in range(n_puff):
         t = i / (n_puff - 1)
         wob = 0.15 + 0.6 * t                       # the column starts tight and loosens as it rises
-        p = (top + Vector((0, 0, 0.45 + t * 8.5)) + wind * (t ** 1.5) * 7.0
+        p = (top + Vector((0, 0, 0.45 + t * 7.2)) + wind * (t ** 1.5) * 6.0
              + Vector((wob * math.sin(t * 7.0 + 0.4), 0.3 * wob * math.cos(t * 5.0), 0)))
-        r = 0.26 + 1.2 * t ** 1.15
-        ob = prim('ico_sphere', 'Smoke_%02d' % i, p, (r, r * 0.92, r * 0.8), (0, 0, rng.uniform(0, 6)), mats=[M_SMOKE],
+        if t > 0.5:                                # upper part tears into loose wisps (v003g: 'khoi qua deu')
+            p += Vector((sr.uniform(-0.7, 0.7), sr.uniform(-0.4, 0.4), sr.uniform(-0.4, 0.4))) * t
+        r = (0.26 + 1.1 * t ** 1.15) * sr.uniform(0.72, 1.25)
+        ob = prim('ico_sphere', 'Smoke_%02d' % i, p, (r, r * 0.9, r * sr.uniform(0.6, 0.85)), (0, 0, sr.uniform(0, 6)), mats=[M_SMOKE],
                   coll=coll, parent=house, smooth=True, subdivisions=3, radius=1)
-        jitter_verts(ob, 0.07, 100 + i)
-        ob.color = (1, 1, 1, 0.8 * (1 - t) ** 1.6 + 0.05)
+        jitter_verts(ob, 0.07 + 0.08 * t, 100 + i)
+        a = 0.8 * (1 - t) ** 1.7 + 0.04
+        ob.color = (1, 1, 1, a)
         ob.visible_shadow = False
 
     # ---- 3. warm light spill from windows + door lantern (point lights feed NPR_ToonLight -> warm lit patch)
