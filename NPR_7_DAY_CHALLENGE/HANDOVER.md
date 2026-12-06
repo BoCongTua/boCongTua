@@ -5,7 +5,7 @@
 cd NPR_7_DAY_CHALLENGE/DAY_01_COMPOSITION/05_blender
 python build_day01.py --cam C --res 1920 --samples 16 --comp 1 --save DAY01_ValleyHouse_v00X.blend --out ../07_render/final/x.png
 ```
-- `--cam A|B|C`, `--grass 1.0` (hệ số mật độ cỏ), `--comp 0|1`, `--norender`, `--frame N` (gió theo scene time).
+- `--look noon|sunset` (noon = v001/v002, sunset = v003 beauty pass; hero cam D), `--cam A|B|C|D`, `--grass 1.0` (hệ số mật độ cỏ), `--comp 0|1`, `--norender`, `--frame N` (gió theo scene time).
 - Python: bpy 5.3.0 (PyPI wheel). Mở file .blend bằng Blender ≥ 5.0.
 - Script idempotent: dựng toàn bộ scene từ asset gốc → **không bao giờ ghi đè file asset gốc** (append, rồi lưu file .blend mới).
 
@@ -20,3 +20,8 @@ Skill notes: `MASTER_SKILLS/SKILL_GrassV2_CoDai.md`, `MASTER_SKILLS/SKILL_LeafFa
 - Tripo API 401 → xem TRIPO_TASKS.md.
 - Grass V2 .blend gốc (16.7 MB) không tải được qua connector → đang dùng bản rebuild. Nếu user muốn đối chiếu bản gốc: chia nhỏ/nén < 10 MB rồi đưa lên Drive.
 - Pinterest không truy cập được từ cloud.
+
+## LOOK preset (v003)
+`npr_lib.set_look('sunset')` phải gọi **trước** `build_all_groups()`. Một dict điều khiển: sun_tint, shadow_mul, cloud, pool (x,y,r,amount), fog, gouache, foliage_dir.
+Lưu ý: nắng thấp từ bên trái bị đồi trái 22 m che cả thung lũng (bóng ~70 m) → v003 để nắng ngược sáng phía sau-phải dọc trục thung lũng.
+Tài liệu khoá Coloso (Tawan Sunflower) trên Drive user: **không** copy/commit vào repo (điều khoản khoá học cấm chia sẻ cho bên thứ ba).

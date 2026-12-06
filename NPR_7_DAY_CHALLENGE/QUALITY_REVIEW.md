@@ -1,5 +1,24 @@
 # QUALITY_REVIEW
 
+## Day01 v003 — beauty pass "hoàng hôn" (feedback: "chưa đủ đẹp ý là cảnh" + ảnh cảnh mong muốn)
+Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_final_v003.png` (hero, CAM_D) · phụ: `..._CamC_sunset_v003.png`
+So sánh: `08_breakdown/BD_v002noon_vs_v003sunset_CamC.png`, `BD_beautypass_iterations_CamD.png`, `BD_sunset_lighting_fixes_CamC.png`
+Đích: render "Sunset" trong tài liệu khoá Tawan Sunflower (Coloso) user đưa — chỉ dùng làm tham chiếu thị giác (xem `DAY_01_COMPOSITION/02_reference/TARGET_LOOK_v003.md`).
+
+| Tiêu chí | v002 | v003 | Bằng chứng / lý do |
+|---|---|---|---|
+| Composition (20) | 16 | **17** | CAM_D mở trời (~40% khung), cây gouache khung trái, đường + hàng rào dẫn vào nhà ở 1/2 giữa. Trừ: cây liễu trái bị cắt mép, 2 mây đặt hơi "đều". |
+| Lighting (15) | 11 | **13** | Nắng thấp ngược sáng ~22°, bóng dài về phía camera, **vũng sáng art-direct** quanh nhà (cookie), tiền cảnh chìm bóng → mắt đi thẳng vào nhà; cửa sổ ấm. Trừ: mặt tiền nhà hơi phẳng, rim trên tán là "foliage key" giả lập. |
+| Color (10) | 9 | **9** | Tách ấm/lạnh rõ (cỏ vàng #F2C24A ↔ bóng ô-liu/xanh, trời xanh tím + glow cam). Trừ: hoa trắng trong vùng bóng thành chấm nhiễu. |
+| Modeling (15) | 10 | 10 | không đổi (asset library + procedural, Tripo vẫn 401) |
+| Shader (15) | 13 | **14** | Atlas lá gouache tự vẽ bằng code (không dùng texture khoá học), LOOK preset dùng chung, trời vẽ (brush bands + sun glow), foliage key + sun visibility. |
+| Storytelling (10) | 8 | **9** | "Chiều tối, đèn đã bật — có người ở nhà": giờ trong ngày kể chuyện. |
+| NPR style (10) | 9 | **9** | Đọc như tranh gouache/nền anime. Trừ: mây toon phẳng, Kuwahara hơi mạnh ở cỏ tiền cảnh. |
+| Optimization (5) | 4 | 4 | render 1920 16spp CPU: D 4m02s (gồm build), C 3m19s |
+| **Tổng** | **80** | **85** | đạt mục tiêu 80+ cho ngày; chưa tới 90 (mức final tuần) |
+
+Để lên 90: mây vẽ tay (alpha card + gouache), line art mảnh cho nhà, giảm Kuwahara ở FG, thêm khói bếp + dấu vết hành động.
+
 ## Day01 v002 — sửa cỏ (feedback user: "Cỏ sai")
 Render: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamC_final_v002.png` · so sánh: `08_breakdown/BD_GrassFix_v001_vs_v002.png`
 - Cỏ v001 sai so với Grass V2 của Cỏ Dại (lá tam giác procedural, ramp vàng, bóng xanh lam, không có atlas/cỏ cao/hoa). v002 dựng lại đúng spec trong `01-grass-blend-breakdown.md` (chi tiết: MASTER_SKILLS/SKILL_GrassV2_CoDai.md).

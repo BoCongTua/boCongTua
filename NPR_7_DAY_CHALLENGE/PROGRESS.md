@@ -2,7 +2,7 @@
 
 | Ngày | Chủ đề | Trạng thái | Render | Điểm |
 |---|---|---|---|---|
-| D1 | Composition & Storytelling — nhà nhỏ trong thung lũng | **Xong v002** (sửa cỏ theo feedback) | `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamC_final_v002.png` | 80 (v001: 77) |
+| D1 | Composition & Storytelling — nhà nhỏ trong thung lũng | **Xong v003** (beauty pass hoàng hôn theo ảnh mẫu user) | `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_final_v003.png` | 85 (v002: 80, v001: 77) |
 | D2 | NPR Architecture — nhà cổ tích ven sông | Chưa bắt đầu | — | — |
 | D3 | Stylized Nature — rừng anime có gió | Chưa bắt đầu | — | — |
 | D4 | Advanced NPR Water (node group tái sử dụng) | Chưa bắt đầu | — | — |
@@ -14,4 +14,6 @@
 - NPR_Surface / ToonLight / HalfLambert / AtmosFog (npr_lib)
 - Grass V2 (Cỏ Dại) đúng spec — atlas sprite + flip + cỏ cao + hoa + bóng multiply + frustum cull (`grass_v2.py`)
 - Lá xoay camera cho cây Map1 + ball normal bake
-- Compositor Blender 5.x (Kuwahara, bloom, grade, vignette)
+- Compositor Blender 5.x (Kuwahara theo độ phân giải, bloom, grade ấm/lạnh, vignette)
+- LOOK preset (noon/sunset) dùng chung: sun tint/shadow mul, light-pool cookie, cloud shadow, fog, trời vẽ + sun glow
+- Lá gouache 'square brush' tự vẽ bằng code + foliage key light (`npr_lib.paint_gouache_atlas`)

@@ -1,9 +1,11 @@
 # REPORT — DAY 01: Composition & Visual Storytelling — "Ngôi nhà nhỏ trong thung lũng"
 
+**Final v003** (beauty pass hoàng hôn, sau feedback "chưa đủ đẹp" + ảnh cảnh mong muốn): `07_render/final/DAY01_ValleyHouse_CamD_sunset_final_v003.png` · Blend `05_blender/DAY01_ValleyHouse_v003_sunset.blend` · chạy lại: `build_day01.py --look sunset --cam D`
+
 **Final v002** (sau feedback "Cỏ sai"): `07_render/final/DAY01_ValleyHouse_CamC_final_v002.png` · **Blend**: `05_blender/DAY01_ValleyHouse_v002.blend`
 (v001 giữ nguyên để so sánh: `..._final.png`, `DAY01_ValleyHouse_v001.blend`; so sánh `08_breakdown/BD_GrassFix_v001_vs_v002.png`)
 **3 bố cục**: `07_render/wip/DAY01_composition_contact_sheet.png` → chọn **C** (xem `03_concept/COMPOSITION_OPTIONS.md`)
-**Điểm tự đánh giá**: v001 77 → v002 80/100 (chi tiết + kế hoạch lên 80 trong `../QUALITY_REVIEW.md`)
+**Điểm tự đánh giá**: v001 77 → v002 80 → **v003 85/100** (chi tiết + kế hoạch lên 80 trong `../QUALITY_REVIEW.md`)
 
 ## Pipeline đã đi
 RESEARCH (`01_research`) → REFERENCE (web search; Pinterest không truy cập được) → CONCEPT (3 camera trên cùng 1 scene) → TRIPO (**blocked 401**, dùng asset library) → BLENDER (`build_day01.py`) → TECH ART (Grass V2, lá xoay camera, NPR surface) → LIGHTING (sun π, world camera-only) → RENDER → REVIEW → IMPROVEMENT (v1→v2→v3) → SAVE.
@@ -18,6 +20,7 @@ RESEARCH (`01_research`) → REFERENCE (web search; Pinterest không truy cập 
 | Grass V2 | Spec Cỏ Dại / Tawan (01-grass-blend-breakdown.md + grass-system.md) | Claude rebuild graph + material (`grass_v2.py`); atlas sprite **tự vẽ bằng code** vì atlas gốc không có trên Drive |
 | Shader NPR, compositor | `SHADER_LIBRARY/npr_lib.py`, `comp_day01.py` | Claude |
 | Model Tripo | — | Không có (API 401, không mua credit) |
+| Look hoàng hôn v003 (LOOK preset, light pool, trời vẽ, atlas lá gouache, foliage key, grade) | Tham chiếu thị giác: render Sunset khoá Tawan Sunflower (Coloso) user đưa | Claude viết lại toàn bộ bằng code; **không** dùng texture/blend của khoá |
 
 ## Kỹ thuật mới chứng minh bằng render
 - **Lá xoay về camera** (yêu cầu user): `08_breakdown/BD_Map1Trees_LeavesFaceCamera_front.png` + `_side.png` → `MASTER_SKILLS/SKILL_LeafFaceCamera_Map1.md`

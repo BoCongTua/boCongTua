@@ -22,6 +22,7 @@ ap.add_argument('--samples', type=int, default=8); ap.add_argument('--out', defa
 ap.add_argument('--save', default=''); ap.add_argument('--grass', type=float, default=1.0)
 ap.add_argument('--norender', action='store_true'); ap.add_argument('--comp', type=int, default=1)
 ap.add_argument('--frame', type=int, default=1)
+ap.add_argument('--look', default='noon', help='noon (v001/v002) | sunset (v003, golden-hour beauty pass)')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
 ASSETS = os.path.join(ROOT, 'ASSET_LIBRARY', 'DreamWorld_Hana')
@@ -109,12 +110,27 @@ def H(x, y):
     return float(height(np.array([x], float), np.array([y], float))[0])
 
 # ================================================================ shaders
+LOOK = L.set_look(args.look); SUNSET = args.look == 'sunset'
+import grass_v2 as GV2
+if SUNSET:
+    # golden hour (target look from the user's reference): lit grass = warm gold, shadows = cool olive / blue
+    GV2.GRASS_COLOR = [(0.10, '#F2C24A'), (0.31, '#DDA032'), (0.61, '#A08A36'), (0.83, '#5E6236')]
+    GV2.SHADOW = '#6F7C98'; GV2.SHADOW_FLOWER = '#7C88A6'; GV2.GUST = '#FFE08A'
+    L.MAP1_RAMPS.update({
+        'MapleBrush': [(0.0, '#1B2A33'), (0.3, '#2B3F39'), (0.46, '#4E6038'), (0.58, '#8E8A36'), (0.72, '#D9A23A'), (0.92, '#F6D27A')],
+        'MapleClean': [(0.0, '#1C2C31'), (0.3, '#2E4436'), (0.46, '#566A38'), (0.58, '#9A923A'), (0.72, '#E0AE44'), (0.92, '#F8DA86')],
+        'Willow':     [(0.0, '#1E2F36'), (0.3, '#30483E'), (0.46, '#5A7040'), (0.58, '#9C9A48'), (0.72, '#DDB24E'), (0.92, '#F6DE92')]})
 L.build_all_groups(palette=['#3D7A3C', '#5C993F', '#86B84A', '#BFD06A'])
-world = L.world_npr(top='#3F86D4', mid='#8DC1EA', horizon='#E4EEF0'); scene.world = world
+SUN_FROM = Vector((0.45, 0.80, 0.38)).normalized() if SUNSET else Vector((0.62, -0.48, 0.5)).normalized()
+if SUNSET:   # painted dusk sky: deep blue-violet top, lavender horizon, warm glow toward the low sun, brush bands
+    world = L.world_npr(top='#2A3F70', mid='#5571B4', horizon='#A9AFD6', sun_dir=SUN_FROM, glow='#F6C88A', glow_power=28.0,
+                        glow_amt=0.6, brush=0.06, mid_pos=0.07, top_pos=0.32)
+else:
+    world = L.world_npr(top='#3F86D4', mid='#8DC1EA', horizon='#E4EEF0')
+scene.world = world
 leaf_img = L.gen_leaf_texture(os.path.join(TEX, 'T_LeafClump_A.png'), seed=3)
 leaf_img2 = L.gen_leaf_texture(os.path.join(TEX, 'T_LeafClump_B.png'), seed=17)
 # Grass V2 (Co Dai Studio / Tawan 'Anime Grass Part 2' spec, see SHADER_LIBRARY/grass_v2.py)
-import grass_v2 as GV2
 L.ng_leaf_face_camera()
 M_GRASS, M_GROUND = GV2.setup(TEX, scale=0.19)
 M_LEAF_A = L.mat_leaves('NPR_Leaves_Summer', leaf_img)
@@ -123,10 +139,12 @@ M_SHADOW = L.mat_shadow_only()
 M_BARK = L.mat_npr('NPR_Bark', '#6E4E3A', shadow_tint=(0.45, 0.5, 0.75, 1))
 M_WOOD = L.mat_npr('NPR_WoodFence', '#9C7552')
 M_CLOTH = [L.mat_npr('NPR_Cloth_%d' % i, h) for i, h in enumerate(['#F3EBDD', '#E58F7A', '#8FB6D9', '#F2D37A'])]
-M_CLOUD = L.mat_npr('NPR_Cloud', '#FBF6EC', shadow_tint=(0.78, 0.8, 0.95, 1), light_tint=(1.0, 0.99, 0.96, 1), step=0.12, soft=0.18, term=0.1, ao=0.0)
+M_CLOUD = (L.mat_npr('NPR_Cloud', '#F6E4DA', shadow_tint=(0.8, 0.78, 0.98, 1), light_tint=(1.0, 0.93, 0.85, 1), step=0.12, soft=0.18, term=0.1, ao=0.0)
+           if SUNSET else
+           L.mat_npr('NPR_Cloud', '#FBF6EC', shadow_tint=(0.78, 0.8, 0.95, 1), light_tint=(1.0, 0.99, 0.96, 1), step=0.12, soft=0.18, term=0.1, ao=0.0))
 M_CLOUD.node_tree.nodes['Group'].inputs['Fog Amount'].default_value = 0.25
-M_FAR = L.mat_npr('NPR_FarTree', '#4F8A4A', step=0.18, soft=0.12, term=0.15, ao=0.2)
-M_MTN = L.mat_npr('NPR_Mountain', '#5E8E6A', step=0.2, soft=0.15, term=0.1, ao=0.0)
+M_FAR = L.mat_npr('NPR_FarTree', '#4A6A66' if SUNSET else '#4F8A4A', step=0.18, soft=0.12, term=0.15, ao=0.2)
+M_MTN = L.mat_npr('NPR_Mountain', '#7286B0' if SUNSET else '#5E8E6A', step=0.2, soft=0.15, term=0.1, ao=0.0)
 
 # ================================================================ terrain
 def make_grid_mesh(name, x0, x1, y0, y1, step, hfun, coll_, mat):
@@ -193,7 +211,7 @@ def append_obj(blend, name, loc, rot_z=0.0, scale=1.0, sink=0.06, coll_=C_PROPS,
     ob.location = (loc[0], loc[1], H(loc[0], loc[1]) - sink); ob.rotation_euler = (0, 0, rot_z); ob.scale = (scale,) * 3
     for s in ob.material_slots:
         if s.material: L.convert_principled_to_npr(s.material, overrides={
-            'M_Hana_Window': dict(step=0.1, emission=(0.95, 0.55, 0.18, 1))})
+            'M_Hana_Window': dict(step=0.1, emission=(2.2, 1.1, 0.35, 1) if SUNSET else (0.95, 0.55, 0.18, 1))})
     if hole: PROP_HOLES.append((loc[0], loc[1], hole))
     return ob
 
@@ -387,7 +405,7 @@ for i, (cx, cy, cz, sz, tw) in enumerate([(-120, 1250, 95, 70, 1.2), (180, 1350,
 # ================================================================ light
 sun = bpy.data.objects.new('Sun_Key', bpy.data.lights.new('Sun_Key', 'SUN')); C_LIGHT.objects.link(sun)
 sun.data.energy = math.pi; sun.data.angle = math.radians(1.5); sun.data.color = (1, 1, 1)
-sun_from = Vector((0.62, -0.48, 0.5)).normalized()   # side-front light from the right, ~32 deg
+sun_from = SUN_FROM   # noon: side-front from the right ~32 deg ; sunset: low (~22 deg) back-right light down the valley axis (left hill would shadow everything) -> rim light + long shadows toward camera
 sun.rotation_euler = sun_from.to_track_quat('Z', 'Y').to_euler()
 
 # ================================================================ cameras (3 composition studies)
@@ -420,7 +438,9 @@ scene.frame_set(args.frame)
 
 if args.comp:
     sys.path.insert(0, HERE)
-    import comp_day01; comp_day01.build(scene)
+    import comp_day01
+    if SUNSET: comp_day01.build(scene, kuwahara=6, bloom=0.5, look='sunset')
+    else: comp_day01.build(scene)
 
 if args.save:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.save), compress=True, relative_remap=True)

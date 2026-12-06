@@ -7,7 +7,8 @@ def _s(coll, name, nth=0):
     hits = [x for x in coll if x.name == name]
     return hits[nth]
 
-def build(scene, kuwahara=4, bloom=0.35):
+def build(scene, kuwahara=4, bloom=0.35, look='noon'):
+    dusk = look == 'sunset'
     t = bpy.data.node_groups.new('COMP_Day01', 'CompositorNodeTree')
     t.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
     scene.compositing_node_group = t
@@ -16,7 +17,7 @@ def build(scene, kuwahara=4, bloom=0.35):
     cur = rl.outputs['Image']
     if kuwahara:
         kw = N.new('CompositorNodeKuwahara'); kw.location = (-650, 0)
-        kw.inputs['Size'].default_value = kuwahara
+        kw.inputs['Size'].default_value = max(2, int(round(kuwahara * scene.render.resolution_x / 1920)))   # same look at any res
         try: kw.inputs['Type'].default_value = 'Anisotropic'
         except Exception: pass
         for k, v in (('Uniformity', 4), ('Sharpness', 0.8), ('Eccentricity', 1.0)):
@@ -36,19 +37,19 @@ def build(scene, kuwahara=4, bloom=0.35):
     except Exception: pass
     lifts = [x for x in cb.inputs if x.name == 'Lift' and x.type == 'RGBA']
     gains = [x for x in cb.inputs if x.name == 'Gain' and x.type == 'RGBA']
-    if lifts: lifts[0].default_value = (1.0, 1.01, 1.05, 1)
-    if gains: gains[0].default_value = (1.03, 1.01, 0.97, 1)
+    if lifts: lifts[0].default_value = (0.97, 1.0, 1.10, 1) if dusk else (1.0, 1.01, 1.05, 1)   # dusk: cool blue shadows
+    if gains: gains[0].default_value = (1.07, 1.0, 0.90, 1) if dusk else (1.03, 1.01, 0.97, 1)  # dusk: warm golden highlights
     Lk.new(cur, cb.inputs['Image']); cur = cb.outputs['Image']
     # vignette: ellipse mask -> blur -> multiply
     em = N.new('CompositorNodeEllipseMask'); em.location = (-150, -300)
     try:
-        em.inputs['Size'].default_value = (1.25, 1.25)
+        em.inputs['Size'].default_value = (1.1, 1.1) if dusk else (1.25, 1.25)
     except Exception: pass
     bl = N.new('CompositorNodeBlur'); bl.location = (50, -300)
     try: bl.inputs['Size'].default_value = (220, 220)
     except Exception: pass
     Lk.new(em.outputs['Mask'], bl.inputs['Image'])
-    mr = N.new('ShaderNodeMapRange'); mr.location = (250, -300); mr.inputs['To Min'].default_value = 0.82
+    mr = N.new('ShaderNodeMapRange'); mr.location = (250, -300); mr.inputs['To Min'].default_value = 0.6 if dusk else 0.82
     Lk.new(bl.outputs['Image'], mr.inputs['Value'])
     mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.location = (450, 0)
     [x for x in mx.inputs if x.name == 'Factor' and x.enabled][0].default_value = 1

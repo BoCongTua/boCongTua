@@ -17,6 +17,25 @@ import math, os, random
 import bpy
 import numpy as np
 
+# ----------------------------------------------------------------- looks (lighting presets)
+# One dict drives every shared group, so a whole scene changes mood by calling set_look() BEFORE build_all_groups().
+#   sun_tint / shadow_mul : multiply the lit / shadow colour of every NPR_Surface material
+#   cloud      : (from, to, amount) of the world-space cloud-shadow noise in NPR_ToonLight
+#   pool       : (x, y, radius, amount) art-directed light pool: outside it the land is put in shadow (a 'cookie')
+#   fog        : kwargs for ng_fog ; gouache : Map1 leaves use our painted square-brush clump atlas
+LOOKS = {
+    'noon': dict(name='noon', sun_tint=(1, 1, 1, 1), shadow_mul=(1, 1, 1, 1), cloud=(0.53, 0.58, 0.88),
+                 pool=None, fog=None, gouache=False),
+    'sunset': dict(name='sunset', sun_tint=(1.30, 0.98, 0.62, 1), shadow_mul=(0.78, 0.82, 0.98, 1),
+                   cloud=(0.52, 0.57, 0.9), pool=(2.0, 18.0, 26.0, 0.9),
+                   foliage_dir=(0.62, -0.42, 0.66), foliage_shadow=0.8,
+                   fog=dict(color='#7590BE', start=28.0, falloff=190.0, maximum=0.82, height_ref=0.0, height_falloff=90.0),
+                   gouache=True),
+}
+LOOK = dict(LOOKS['noon'])
+def set_look(name):
+    LOOK.clear(); LOOK.update(LOOKS[name]); return LOOK
+
 # ----------------------------------------------------------------- utils
 def srgb2lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
@@ -91,13 +110,34 @@ def ng_toon_light():
     sx = b.new('ShaderNodeVectorMath', -340, -300, operation='MULTIPLY'); sx.inputs[1].default_value = (1, 1, 0.15)
     b.link(geo.outputs['Position'], sx.inputs[0]); b.link(sx.outputs[0], cs.inputs['Vector'])
     cm = b.new('ShaderNodeMapRange', 0, -300, interpolation_type='SMOOTHSTEP')
-    cm.inputs['From Min'].default_value = 0.53; cm.inputs['From Max'].default_value = 0.58
-    cm.inputs['To Min'].default_value = 0.0; cm.inputs['To Max'].default_value = 0.88          # shadow amount
+    cf, ct, ca = LOOK['cloud']
+    cm.inputs['From Min'].default_value = cf; cm.inputs['From Max'].default_value = ct
+    cm.inputs['To Min'].default_value = 0.0; cm.inputs['To Max'].default_value = ca            # shadow amount
     b.link(cs.outputs['Factor'], cm.inputs['Value'])
     sz = b.new('ShaderNodeSeparateXYZ', -160, -480); b.link(geo.outputs['Position'], sz.inputs[0])
     hm = b.new('ShaderNodeMapRange', 0, -480); hm.inputs['From Min'].default_value = 45; hm.inputs['From Max'].default_value = 70
     hm.inputs['To Min'].default_value = 1.0; hm.inputs['To Max'].default_value = 0.0; b.link(sz.outputs['Z'], hm.inputs['Value'])
     sa = b.new('ShaderNodeMath', 120, -350, operation='MULTIPLY'); b.link(cm.outputs['Result'], sa.inputs[0]); b.link(hm.outputs['Result'], sa.inputs[1])
+    if LOOK.get('pool'):
+        # art-directed light pool (film 'cookie'): everything outside a noisy ellipse is in shadow -> the eye goes to the lit spot
+        px, py, pr, pa = LOOK['pool']
+        pd = b.new('ShaderNodeVectorMath', -340, -650, operation='SUBTRACT'); pd.inputs[1].default_value = (px, py, 0)
+        b.link(geo.outputs['Position'], pd.inputs[0])
+        ps = b.new('ShaderNodeVectorMath', -200, -650, operation='MULTIPLY'); ps.inputs[1].default_value = (1 / pr, 1 / (pr * 0.8), 0)
+        b.link(pd.outputs[0], ps.inputs[0])
+        pl = b.new('ShaderNodeVectorMath', -60, -650, operation='LENGTH'); b.link(ps.outputs[0], pl.inputs[0])
+        pn = b.new('ShaderNodeTexNoise', -200, -820, label='pool edge breakup'); pn.inputs['Scale'].default_value = 0.09
+        pn.inputs['Detail'].default_value = 4; b.link(geo.outputs['Position'], pn.inputs['Vector'])
+        pj = b.new('ShaderNodeMath', -60, -820, operation='MULTIPLY_ADD'); pj.inputs[1].default_value = 0.9; pj.inputs[2].default_value = -0.45
+        b.link(pn.outputs['Factor'], pj.inputs[0])
+        pq = b.new('ShaderNodeMath', 80, -700, operation='ADD'); b.link(sock(pl.outputs, 'Value'), pq.inputs[0]); b.link(pj.outputs[0], pq.inputs[1])
+        pm = b.new('ShaderNodeMapRange', 200, -700, interpolation_type='SMOOTHSTEP', label='outside pool -> shadow')
+        pm.inputs['From Min'].default_value = 0.7; pm.inputs['From Max'].default_value = 1.1
+        pm.inputs['To Min'].default_value = 0.0; pm.inputs['To Max'].default_value = pa
+        b.link(pq.outputs[0], pm.inputs['Value'])
+        ph = b.new('ShaderNodeMath', 320, -600, operation='MULTIPLY'); b.link(pm.outputs['Result'], ph.inputs[0]); b.link(hm.outputs['Result'], ph.inputs[1])
+        pmx = b.new('ShaderNodeMath', 320, -450, operation='MAXIMUM'); b.link(sa.outputs[0], pmx.inputs[0]); b.link(ph.outputs[0], pmx.inputs[1])
+        sa = pmx
     one = b.new('ShaderNodeMath', 220, -250, operation='SUBTRACT'); one.inputs[0].default_value = 1.0; b.link(sa.outputs[0], one.inputs[1])
     mul = b.new('ShaderNodeMath', 220, -100, operation='MULTIPLY'); b.link(bw.outputs[0], mul.inputs[0]); b.link(one.outputs[0], mul.inputs[1])
     b.link(mul.outputs[0], go.inputs['Light'])
@@ -167,12 +207,18 @@ def ng_surface():
     # colours
     sh = b.new('ShaderNodeMix', -560, -150, data_type='RGBA', blend_type='MULTIPLY', label='Shadow = base x cool tint')
     sock(sh.inputs, 'Factor', 'VALUE').default_value = 1
-    b.link(gi.outputs['Base Color'], sock(sh.inputs, 'A', 'RGBA')); b.link(gi.outputs['Shadow Tint'], sock(sh.inputs, 'B', 'RGBA'))
+    shl = b.new('ShaderNodeMix', -720, -300, data_type='RGBA', blend_type='MULTIPLY', label='look: shadow mul')
+    sock(shl.inputs, 'Factor', 'VALUE').default_value = 1; sock(shl.inputs, 'B', 'RGBA').default_value = LOOK['shadow_mul']
+    b.link(gi.outputs['Shadow Tint'], sock(shl.inputs, 'A', 'RGBA'))
+    b.link(gi.outputs['Base Color'], sock(sh.inputs, 'A', 'RGBA')); b.link(sock(shl.outputs, 'Result', 'RGBA'), sock(sh.inputs, 'B', 'RGBA'))
     shs = b.new('ShaderNodeHueSaturation', -380, -150, label='Shadow saturate'); shs.inputs['Saturation'].default_value = 1.18
     b.link(sock(sh.outputs, 'Result', 'RGBA'), shs.inputs['Color'])
     lt = b.new('ShaderNodeMix', -560, 120, data_type='RGBA', blend_type='MULTIPLY', label='Lit = base x warm tint')
     sock(lt.inputs, 'Factor', 'VALUE').default_value = 1
-    b.link(gi.outputs['Base Color'], sock(lt.inputs, 'A', 'RGBA')); b.link(gi.outputs['Light Tint'], sock(lt.inputs, 'B', 'RGBA'))
+    ltl = b.new('ShaderNodeMix', -720, 300, data_type='RGBA', blend_type='MULTIPLY', label='look: sun tint')
+    sock(ltl.inputs, 'Factor', 'VALUE').default_value = 1; sock(ltl.inputs, 'B', 'RGBA').default_value = LOOK['sun_tint']
+    b.link(gi.outputs['Light Tint'], sock(ltl.inputs, 'A', 'RGBA'))
+    b.link(gi.outputs['Base Color'], sock(lt.inputs, 'A', 'RGBA')); b.link(sock(ltl.outputs, 'Result', 'RGBA'), sock(lt.inputs, 'B', 'RGBA'))
     mixc = b.new('ShaderNodeMix', -200, 0, data_type='RGBA', label='Toon mix')
     b.link(t, sock(mixc.inputs, 'Factor', 'VALUE'))
     b.link(shs.outputs[0], sock(mixc.inputs, 'A', 'RGBA')); b.link(sock(lt.outputs, 'Result', 'RGBA'), sock(mixc.inputs, 'B', 'RGBA'))
@@ -446,7 +492,8 @@ def mat_grass(name, tex_img):
     o = b.new('ShaderNodeOutputMaterial', 550, 0); b.link(mx.outputs[0], o.inputs['Surface'])
     return m
 
-def world_npr(top='#3E86D6', mid='#86BCE8', horizon='#DCEBF2', ground_amb=(0, 0, 0, 1), strength=1.0):
+def world_npr(top='#3E86D6', mid='#86BCE8', horizon='#DCEBF2', ground_amb=(0, 0, 0, 1), strength=1.0,
+              sun_dir=None, glow='#F4C98A', glow_power=5.0, glow_amt=0.75, brush=0.0, mid_pos=0.16, top_pos=0.55):
     """Light Path trick: camera sees the painted sky, objects receive no world light."""
     w = bpy.data.worlds.get('NPR_World') or bpy.data.worlds.new('NPR_World')
     w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); b = NB(nt)
@@ -454,14 +501,36 @@ def world_npr(top='#3E86D6', mid='#86BCE8', horizon='#DCEBF2', ground_amb=(0, 0,
     sep = b.new('ShaderNodeSeparateXYZ', -700, 0); b.link(tc.outputs['Generated'], sep.inputs[0])
     ramp = b.new('ShaderNodeValToRGB', -500, 0); ramp.color_ramp.interpolation = 'EASE'
     e = ramp.color_ramp.elements
-    e[0].position = 0.0; e[0].color = hexlin(horizon); e[1].position = 0.55; e[1].color = hexlin(top)
-    em = e.new(0.16); em.color = hexlin(mid)
-    b.link(sep.outputs['Z'], ramp.inputs[0])
+    e[0].position = 0.0; e[0].color = hexlin(horizon); e[1].position = top_pos; e[1].color = hexlin(top)
+    em = e.new(mid_pos); em.color = hexlin(mid)
+    zin = sep.outputs['Z']
+    if brush:   # painted sky: big soft brush bands (noise warps the gradient height)
+        bn = b.new('ShaderNodeTexNoise', -900, -250, label='brush bands'); bn.inputs['Scale'].default_value = 2.2
+        bn.inputs['Detail'].default_value = 3; bn.inputs['Distortion'].default_value = 0.6
+        sc = b.new('ShaderNodeVectorMath', -1100, -250, operation='MULTIPLY'); sc.inputs[1].default_value = (1, 1, 3.5)
+        b.link(tc.outputs['Generated'], sc.inputs[0]); b.link(sc.outputs[0], bn.inputs['Vector'])
+        bj = b.new('ShaderNodeMath', -700, -250, operation='MULTIPLY_ADD'); bj.inputs[1].default_value = brush; bj.inputs[2].default_value = -brush * 0.5
+        b.link(bn.outputs['Factor'], bj.inputs[0])
+        za = b.new('ShaderNodeMath', -650, -60, operation='ADD'); b.link(zin, za.inputs[0]); b.link(bj.outputs[0], za.inputs[1]); zin = za.outputs[0]
+    b.link(zin, ramp.inputs[0])
+    sky = ramp.outputs[0]
+    if sun_dir is not None:   # warm glow around the sun direction, stronger near the horizon
+        dt = b.new('ShaderNodeVectorMath', -500, -300, operation='DOT_PRODUCT'); dt.inputs[1].default_value = tuple(sun_dir)
+        b.link(tc.outputs['Generated'], dt.inputs[0])
+        cl = b.new('ShaderNodeMath', -350, -300, operation='MAXIMUM'); cl.inputs[1].default_value = 0; b.link(sock(dt.outputs, 'Value'), cl.inputs[0])
+        pw = b.new('ShaderNodeMath', -220, -300, operation='POWER'); pw.inputs[1].default_value = glow_power; b.link(cl.outputs[0], pw.inputs[0])
+        hz = b.new('ShaderNodeMapRange', -350, -450); hz.inputs['From Min'].default_value = 0.0; hz.inputs['From Max'].default_value = 0.5
+        hz.inputs['To Min'].default_value = 1.0; hz.inputs['To Max'].default_value = 0.35; b.link(sep.outputs['Z'], hz.inputs['Value'])
+        gm = b.new('ShaderNodeMath', -100, -350, operation='MULTIPLY'); b.link(pw.outputs[0], gm.inputs[0]); b.link(hz.outputs['Result'], gm.inputs[1])
+        ga = b.new('ShaderNodeMath', 0, -350, operation='MULTIPLY'); ga.inputs[1].default_value = glow_amt; b.link(gm.outputs[0], ga.inputs[0])
+        gx = b.new('ShaderNodeMix', -100, -100, data_type='RGBA', blend_type='SCREEN')
+        b.link(ga.outputs[0], sock(gx.inputs, 'Factor', 'VALUE')); b.link(sky, sock(gx.inputs, 'A', 'RGBA'))
+        sock(gx.inputs, 'B', 'RGBA').default_value = hexlin(glow); sky = sock(gx.outputs, 'Result', 'RGBA')
     lp = b.new('ShaderNodeLightPath', -500, 250)
     mx = b.new('ShaderNodeMix', -250, 100, data_type='RGBA')
     b.link(lp.outputs['Is Camera Ray'], sock(mx.inputs, 'Factor', 'VALUE'))
     sock(mx.inputs, 'A', 'RGBA').default_value = ground_amb
-    b.link(ramp.outputs[0], sock(mx.inputs, 'B', 'RGBA'))
+    b.link(sky, sock(mx.inputs, 'B', 'RGBA'))
     bg = b.new('ShaderNodeBackground', 0, 100); bg.inputs['Strength'].default_value = strength
     b.link(sock(mx.outputs, 'Result', 'RGBA'), bg.inputs['Color'])
     o = b.new('ShaderNodeOutputWorld', 200, 100); b.link(bg.outputs[0], o.inputs['Surface'])
@@ -713,8 +782,49 @@ def gen_grass_texture(path, seed=5, w=256, h=256, ss=2):
     arr = np.dstack([hv, hv, hv, alpha])
     return _save_rgba(arr, path, os.path.basename(path))
 
+def paint_gouache_atlas(path, seed=1, size=1024, cells=2, margin=0.05):
+    """Our own 'square-brush gouache' leaf clumps (painted by code, no course texture used).
+    Same 2x2 layout as the Map1 leaf atlas so it drops onto the Map1 card UVs.
+    Each clump = random-walk cluster of rotated flat-brush dabs; dry-brush edge = grain threshold;
+    R=G=B value (per-dab tone + bristle streaks), A = coverage."""
+    rng = np.random.default_rng(seed)
+    S = size; cw = S // cells
+    A = np.zeros((S, S), np.float32); V = np.zeros((S, S), np.float32)
+    grain = rng.random((S, S)).astype(np.float32)
+    inner = cw * (1 - 2 * margin) / 2
+    yy, xx = np.mgrid[0:cw, 0:cw].astype(np.float32)
+    for ci in range(cells):
+        for cj in range(cells):
+            lx = (xx - cw / 2) / inner; ly = (yy - cw / 2) / inner
+            pts = [(0.0, 0.0)]
+            for _ in range(int(rng.integers(12, 18))):
+                bx, by = pts[int(rng.integers(len(pts)))]
+                a = rng.uniform(0, 2 * np.pi); st = rng.uniform(0.18, 0.34)
+                pts.append((float(np.clip(bx + np.cos(a) * st, -0.5, 0.5)), float(np.clip(by + np.sin(a) * st * 1.15, -0.55, 0.5))))
+            sa = A[cj * cw:(cj + 1) * cw, ci * cw:(ci + 1) * cw]; sv = V[cj * cw:(cj + 1) * cw, ci * cw:(ci + 1) * cw]
+            sg = grain[cj * cw:(cj + 1) * cw, ci * cw:(ci + 1) * cw]
+            for k, (bx, by) in enumerate(pts):
+                small = k > len(pts) - 4                                    # a few small satellite dabs on the rim
+                w = rng.uniform(0.06, 0.1) if small else rng.uniform(0.15, 0.28); h = w * rng.uniform(0.6, 1.0) if small else rng.uniform(0.12, 0.25)
+                if small: bx, by = bx * 1.35, by * 1.35
+                r = rng.normal(0, 0.12)
+                c, s_ = np.cos(r), np.sin(r)
+                dx = lx - bx; dy = ly - by
+                u = dx * c + dy * s_; v = -dx * s_ + dy * c
+                d = np.maximum(np.abs(u) - w, np.abs(v) - h)            # box SDF (units of 'inner')
+                e = 0.07
+                streak = np.interp(v, np.linspace(-1, 1, 64), rng.random(64))     # bristle lines along the stroke
+                feather = np.clip((d + e * 0.2) / (e * 1.2), 0, 1)
+                cover = (d < -e * 0.2) | ((d < e) & (sg * (0.6 + 0.4 * streak) > feather))
+                tone = rng.uniform(0.5, 1.0) * (0.88 + 0.12 * streak)
+                sv[cover] = tone[cover] if np.ndim(tone) else tone
+                sa[cover] = 1.0
+    img = np.zeros((S, S, 4), np.float32)
+    img[..., 0] = img[..., 1] = img[..., 2] = V; img[..., 3] = A
+    return _save_rgba(img, path, os.path.basename(path))
+
 def build_all_groups(palette=None):
-    ng_fog(); ng_toon_light(); ng_half_lambert(); ng_surface(); ng_ground_color(palette)
+    ng_fog(**(LOOK.get('fog') or {})); ng_toon_light(); ng_half_lambert(); ng_surface(); ng_ground_color(palette)
     ng_foliage_cards(); ng_grass_scatter(); ng_instance_scatter()
 
 
@@ -730,6 +840,20 @@ def mat_leaves_map1(name, tex_path, ramp_hex, hue_shift=0.0):
     hl = b.new('ShaderNodeGroup', -1200, 0); hl.node_tree = bpy.data.node_groups['NPR_HalfLambert']
     bn = b.new('ShaderNodeAttribute', -1400, 0, attribute_name='norm')   # baked ball normal (cards face camera)
     b.link(sock(bn.outputs, 'Vector'), hl.inputs[0])
+    if LOOK.get('foliage_dir'):
+        # art-directed foliage key (NPR cheat): half-lambert of the ball normal against a fixed 'foliage light' direction,
+        # darkened where the real sun is blocked (cast shadows, cloud shadow, light-pool cookie) -> dappled canopies
+        fd = b.new('ShaderNodeVectorMath', -1200, 500, operation='DOT_PRODUCT'); fd.inputs[1].default_value = LOOK['foliage_dir']
+        b.link(sock(bn.outputs, 'Vector'), fd.inputs[0])
+        fh = b.new('ShaderNodeMath', -1050, 500, operation='MULTIPLY_ADD'); fh.inputs[1].default_value = 0.5; fh.inputs[2].default_value = 0.5
+        b.link(sock(fd.outputs, 'Value'), fh.inputs[0])
+        sl = b.new('ShaderNodeGroup', -1200, 650, label='real sun visibility'); sl.node_tree = bpy.data.node_groups['NPR_ToonLight']
+        sl.inputs[0].default_value = (0, 0, 1)
+        sv = b.new('ShaderNodeMapRange', -1050, 650, interpolation_type='SMOOTHSTEP'); sv.inputs['From Min'].default_value = 0.05
+        sv.inputs['From Max'].default_value = 0.3; sv.inputs['To Min'].default_value = LOOK.get('foliage_shadow', 0.45)
+        b.link(sl.outputs[0], sv.inputs['Value'])
+        fm = b.new('ShaderNodeMath', -900, 550, operation='MULTIPLY'); b.link(fh.outputs[0], fm.inputs[0]); b.link(sv.outputs['Result'], fm.inputs[1])
+        hl = fm
     vc = b.new('ShaderNodeVertexColor', -1200, -200, layer_name='Col')
     rnd = b.new('ShaderNodeUVMap', -1400, -400, uv_map='Rand')
     # value = HL * mix(1, tex, .55) * mix(1, shade, .45)
@@ -852,7 +976,12 @@ def load_map1_tree(kind, src_coll):
     cn = [v.vector[:] for v in me.corner_normals]
     a = me.attributes.new('norm', 'FLOAT_VECTOR', 'CORNER'); a.data.foreach_set('vector', [x for v in cn for x in v])
     tex = os.path.join(MAP1_DIR, 'textures')
-    leaf = mat_leaves_map1(f'NPR_Leaf_{kind}', os.path.join(tex, f'T_N3_Leaf_{kind}.png'), MAP1_RAMPS[kind])
+    leaf_tex = os.path.join(tex, f'T_N3_Leaf_{kind}.png')
+    if LOOK.get('gouache'):   # painterly square-brush clumps on the SAME Map1 cards (UV layout 2x2)
+        gdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'textures'); os.makedirs(gdir, exist_ok=True)
+        leaf_tex = os.path.join(gdir, f'T_GouacheLeaf_{kind}.png')
+        paint_gouache_atlas(leaf_tex, seed=sum(map(ord, kind)))
+    leaf = mat_leaves_map1(f'NPR_Leaf_{kind}', leaf_tex, MAP1_RAMPS[kind])
     bark = mat_bark_map1(f'NPR_Bark_{kind}', os.path.join(tex, f'T_N3_Bark_{kind}.png'))
     for i, m in enumerate(me.materials):
         me.materials[i] = leaf if 'Leaf' in m.name else bark
