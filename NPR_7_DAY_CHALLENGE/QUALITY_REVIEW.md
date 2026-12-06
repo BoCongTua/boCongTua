@@ -1,5 +1,32 @@
 # QUALITY_REVIEW
 
+## Day01 v003f — feedback: "nhà quá sơ sài" → "nâng cấp cảnh" → "nhà chưa đủ chi tiết" → "chấm điểm"
+Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_v003f.png` (hero) · cận nhà `..._CamH_house_v003f.png` · Blend `05_blender/DAY01_ValleyHouse_v003f.blend`
+So sánh: `08_breakdown/BD_v003f_house_detail_steps_CamH.png` (trước → v003e → v003f) · Code: `05_blender/house_plus.py` · Skill: `MASTER_SKILLS/SKILL_CottageUpgrade_PaintedWalls_Smoke_LightSpill.md`
+- **Vật liệu nhà vẽ tay:**
+  - Vữa có nét cọ, dải bẩn ấm ở chân tường, mảng gạch lộ dưới vữa.
+  - Mái ngói rêu chia hàng có viền vữa, gỗ và đá có biến thiên màu.
+- **Chi tiết kiến trúc:**
+  - Ống khói gạch, cửa chớp xanh ngọc, vòng hoa trên cửa.
+  - Hoa hồng leo góc trái, bồn hoa ở cửa sổ tầng trên.
+- **Ánh sáng thực tế:** đèn lồng và 4 đèn hắt cửa sổ (point light đi vào toon light), tạo vùng ấm trên tường ngược sáng và trước cửa.
+- **Kể chuyện:**
+  - Khói bếp bay theo gió (24 cụm NPR có mép mềm).
+  - Đống củi, thùng gỗ, thùng thưa, luống rau, hướng dương, bình tưới, chổi, nhà chim.
+  - Bậc đá dẫn từ cuối đường vào cửa.
+
+| Tiêu chí | v003d | v003f | Lý do |
+|---|---|---|---|
+| Composition (20) | 18 | 18 | Cột khói tạo đường chéo nối nhà với bầu trời. Trừ: sườn tiền cảnh trái vẫn là mảng lớn đơn điệu |
+| Lighting (15) | 13 | **14** | Ánh đèn hắt từ cửa sổ/đèn lồng trên mặt tiền ngược sáng, tách ấm/lạnh rõ |
+| Color (10) | 9 | 9 | Cửa chớp xanh ngọc và hoa hồng thêm điểm nhấn bổ sắc với vàng cam. Mây hồng còn hơi đậm |
+| Modeling (15) | 10 | **12** | Thêm khoảng 25 loại chi tiết procedural. Trừ: thân nhà vẫn là asset thư viện, chi tiết bằng primitive; ở CAM_D nhà nhỏ nên chi tiết chỉ đọc rõ ở CAM_H |
+| Shader (15) | 14 | 14 | `painterly()`: nét cọ, gradient, ngói, gạch lộ; khói NPR alpha theo Facing |
+| Storytelling (10) | 9 | **10** | Khói bếp + đèn sáng + vườn + củi = "có người đang nấu bữa tối" |
+| NPR style (10) | 10 | 10 | |
+| Optimization (5) | 4 | 4 | Render 1920 16spp: 5m03s CPU (+20 s) |
+| **Tổng** | 87 | **91** | Còn thiếu: tiền cảnh trái chưa có điểm nhấn; mây phẳng; khói hơi "sạch" và đều |
+
 ## Day01 v003d — feedback: "chưa đủ đẹp, thay lá cây và cỏ" → "cỏ … bài 7 8" → "phía sau còn quá đơn giản"
 Final: `DAY_01_COMPOSITION/07_render/final/DAY01_ValleyHouse_CamD_sunset_v003d.png` · Blend `05_blender/DAY01_ValleyHouse_v003d.blend` · so sánh `08_breakdown/BD_v003_to_v003d_leaves_grass_background.png`
 - **Lá (bài 6/7 Tawan):** texture `leaves_grid_collage` (2×2) của khoá đặt lên card cây Map1. Nhận xét: v003 dùng atlas gouache tự vẽ, trông như pixel vuông.

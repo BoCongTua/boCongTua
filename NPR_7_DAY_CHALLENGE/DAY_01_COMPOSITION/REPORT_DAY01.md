@@ -1,5 +1,7 @@
 # REPORT — DAY 01: Composition & Visual Storytelling — "Ngôi nhà nhỏ trong thung lũng"
 
+**Final v003f** (nhà chi tiết + khói bếp + đèn cửa sổ + sân vườn): `07_render/final/DAY01_ValleyHouse_CamD_sunset_v003f.png` + cận nhà `..._CamH_house_v003f.png` · Blend `05_blender/DAY01_ValleyHouse_v003f.blend` · **91/100**
+
 **Final v003** (beauty pass hoàng hôn, sau feedback "chưa đủ đẹp" + ảnh cảnh mong muốn): `07_render/final/DAY01_ValleyHouse_CamD_sunset_final_v003.png` · Blend `05_blender/DAY01_ValleyHouse_v003_sunset.blend` · chạy lại: `build_day01.py --look sunset --cam D`
 
 **Final v002** (sau feedback "Cỏ sai"): `07_render/final/DAY01_ValleyHouse_CamC_final_v002.png` · **Blend**: `05_blender/DAY01_ValleyHouse_v002.blend`
@@ -19,6 +21,7 @@ RESEARCH (`01_research`) → REFERENCE (web search; Pinterest không truy cập 
 | Địa hình, đường đất, hàng rào, dây phơi, mây, núi xa | Procedural (Python) | Claude |
 | Grass V2 | Spec Cỏ Dại / Tawan (01-grass-blend-breakdown.md + grass-system.md) | Claude rebuild graph + material (`grass_v2.py`); atlas sprite **tự vẽ bằng code** vì atlas gốc không có trên Drive |
 | Shader NPR, compositor | `SHADER_LIBRARY/npr_lib.py`, `comp_day01.py` | Claude |
+| Nâng cấp nhà v003e/f: vật liệu vẽ tay (nét cọ, ngói, gạch lộ), ống khói + khói, cửa chớp, vòng hoa, hoa hồng leo, bồn hoa, đèn hắt cửa sổ, đống củi, thùng, luống rau, hướng dương, bình tưới, chổi, nhà chim, bậc đá | Procedural (`house_plus.py`) | Claude (AI) viết toàn bộ bằng code; asset nhà gốc không bị sửa (chỉ đổi material trong scene) |
 | Model Tripo | — | Không có (API 401, không mua credit) |
 | Look hoàng hôn v003 (LOOK preset, light pool, trời vẽ, atlas lá gouache, foliage key, grade) | Tham chiếu thị giác: render Sunset khoá Tawan Sunflower (Coloso) user đưa | Claude viết lại toàn bộ bằng code; **không** dùng texture/blend của khoá |
 
