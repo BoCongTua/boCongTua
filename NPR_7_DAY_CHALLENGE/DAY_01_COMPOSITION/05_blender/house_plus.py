@@ -16,7 +16,7 @@ L = None   # npr_lib, injected by build()
 
 
 # ------------------------------------------------------------------ materials
-def painterly(m, c1, c2, scale=2.2, stretch=(1.0, 1.0, 0.3), mix=0.5, grad=None, top=None, **npr):
+def painterly(m, c1, c2, scale=2.2, stretch=(1.0, 1.0, 0.3), mix=0.5, grad=None, top=None, tiles=None, patches=None, **npr):
     """NPR_Surface whose Base Color is two paint tones broken by stretched noise (= brush strokes),
     plus optional bottom gradient (dirt / ground bounce) and top gradient (eave shade), in object space."""
     if m is None: m = L.mat_new('NPR_Paint')
@@ -34,6 +34,55 @@ def painterly(m, c1, c2, scale=2.2, stretch=(1.0, 1.0, 0.3), mix=0.5, grad=None,
     b.link(nz.outputs['Factor'], cr.inputs['Factor'])
     col = cr.outputs['Color']
     sz = b.new('ShaderNodeSeparateXYZ', -1040, -300); b.link(tc.outputs['Object'], sz.inputs[0])
+    def wall_uv(y0, horiz):
+        # 2D 'wall' coordinates: horizontal = y (roof slopes, ridge along Y) or x+y (walls facing X or Y), vertical = z
+        if horiz == 'y':
+            hz_ = sz.outputs['Y']
+        else:
+            ad = b.new('ShaderNodeMath', -1220, y0, operation='ADD'); b.link(sz.outputs['X'], ad.inputs[0]); b.link(sz.outputs['Y'], ad.inputs[1])
+            hz_ = ad.outputs[0]
+        cb = b.new('ShaderNodeCombineXYZ', -1040, y0); b.link(hz_, cb.inputs[0]); b.link(sz.outputs['Z'], cb.inputs[1])
+        return cb.outputs[0]
+    if tiles:   # shingle / brick courses over the whole surface: per-tile value jitter + painted mortar line
+        br = b.new('ShaderNodeTexBrick', -860, -700, label='courses')
+        b.link(wall_uv(-700, tiles.get('horiz', 'y')), br.inputs['Vector'])
+        br.inputs['Scale'].default_value = 1.0; br.inputs['Brick Width'].default_value = tiles['width']
+        br.inputs['Row Height'].default_value = tiles['row']; br.inputs['Mortar Size'].default_value = tiles.get('mortar', 0.02)
+        br.inputs['Mortar Smooth'].default_value = 0.3
+        br.inputs['Color1'].default_value = (1, 1, 1, 1); br.inputs['Color2'].default_value = (1 - tiles.get('var', 0.25),) * 3 + (1,)
+        br.offset = 0.5; br.squash = 1.0
+        vm = b.new('ShaderNodeMix', -620, -600, data_type='RGBA', blend_type='MULTIPLY'); L.sock(vm.inputs, 'Factor', 'VALUE').default_value = 1
+        b.link(col, L.sock(vm.inputs, 'A', 'RGBA')); b.link(br.outputs['Color'], L.sock(vm.inputs, 'B', 'RGBA'))
+        mm = b.new('ShaderNodeMath', -620, -800, operation='MULTIPLY'); mm.inputs[1].default_value = tiles.get('amt', 0.85)
+        b.link(br.outputs['Fac'], mm.inputs[0])
+        mo = b.new('ShaderNodeMix', -460, -600, data_type='RGBA')
+        b.link(mm.outputs[0], L.sock(mo.inputs, 'Factor', 'VALUE'))
+        b.link(L.sock(vm.outputs, 'Result', 'RGBA'), L.sock(mo.inputs, 'A', 'RGBA')); L.sock(mo.inputs, 'B', 'RGBA').default_value = L.hexlin(tiles['mortar_hex'])
+        col = L.sock(mo.outputs, 'Result', 'RGBA')
+    if patches:  # Ghibli-style plaster fallen off -> exposed brick islands with a ragged edge
+        br = b.new('ShaderNodeTexBrick', -860, -1100, label='exposed brick')
+        b.link(wall_uv(-1100, 'xy'), br.inputs['Vector'])
+        br.inputs['Scale'].default_value = 1.0; br.inputs['Brick Width'].default_value = patches.get('width', 0.42)
+        br.inputs['Row Height'].default_value = patches.get('row', 0.15); br.inputs['Mortar Size'].default_value = 0.018
+        br.inputs['Color1'].default_value = L.hexlin(patches['c1']); br.inputs['Color2'].default_value = L.hexlin(patches['c2'])
+        br.inputs['Mortar'].default_value = L.hexlin(patches['mortar_hex']); br.offset = 0.5
+        pn = b.new('ShaderNodeTexNoise', -1040, -1300, label='patch mask'); pn.inputs['Scale'].default_value = patches.get('scale', 0.8)
+        pn.inputs['Detail'].default_value = 6; pn.inputs['Roughness'].default_value = 0.7
+        b.link(tc.outputs['Object'], pn.inputs['Vector'])
+        pm = b.new('ShaderNodeMapRange', -860, -1300); t0 = patches.get('thresh', 0.66)
+        pm.inputs['From Min'].default_value = t0; pm.inputs['From Max'].default_value = t0 + 0.015
+        b.link(pn.outputs['Factor'], pm.inputs['Value'])
+        if patches.get('zmin') is not None:   # keep patches on the plaster band, away from the stone base
+            zm = b.new('ShaderNodeMapRange', -860, -1500); zm.inputs['From Min'].default_value = patches['zmin']
+            zm.inputs['From Max'].default_value = patches['zmin'] + 0.3; b.link(sz.outputs['Z'], zm.inputs['Value'])
+            pz = b.new('ShaderNodeMath', -700, -1400, operation='MULTIPLY'); b.link(pm.outputs['Result'], pz.inputs[0]); b.link(zm.outputs['Result'], pz.inputs[1])
+            pmask = pz.outputs[0]
+        else:
+            pmask = pm.outputs['Result']
+        px = b.new('ShaderNodeMix', -460, -1100, data_type='RGBA')
+        b.link(pmask, L.sock(px.inputs, 'Factor', 'VALUE'))
+        b.link(col, L.sock(px.inputs, 'A', 'RGBA')); b.link(br.outputs['Color'], L.sock(px.inputs, 'B', 'RGBA'))
+        col = L.sock(px.outputs, 'Result', 'RGBA')
     for k, g in enumerate((grad, top)):
         if not g: continue
         z0, z1, hx, amt = g
@@ -125,16 +174,19 @@ def build(house, npr_lib, coll, prop_holes, ground_z=0.1):
     mats = {s.material.name: s.material for s in house.material_slots if s.material}
     painterly(mats['M_Hana_Plaster'], '#F1E3C6', '#DCC6A2', scale=2.6, stretch=(1.4, 1.4, 0.32),
               grad=(0.9, 2.1, '#B39A7A', 0.7),
+              patches=dict(c1='#B9765A', c2='#9E6049', mortar_hex='#CDBB9C', scale=0.9, thresh=0.6, zmin=1.15),
               shadow_tint=(0.60, 0.58, 0.80, 1), soft=0.12, term=0.25, ao=0.55)
     painterly(mats['M_Hana_Timber'], '#5A3A26', '#7A5236', scale=5.0, stretch=(2.5, 2.5, 0.6), ao=0.5)
     painterly(mats['M_Hana_TimberLight'], '#8E6440', '#A97A4E', scale=6.0, stretch=(1.0, 1.0, 0.25))
     for nm, (a, c) in {'M_Hana_Stone': ('#9C968C', '#B8AFA0'), 'M_Hana_StoneDark': ('#77736E', '#8C857B'),
                        'M_Hana_StoneMoss': ('#7E8A62', '#9AA270')}.items():
         painterly(mats[nm], a, c, scale=3.5, stretch=(1, 1, 1), grad=(0.0, 0.5, '#6F7A4C', 0.5), ao=0.55)
-    painterly(mats['M_Hana_MossRoof'], '#8E9A48', '#B3B05A', scale=1.6, stretch=(1, 1, 1), mix=0.55)
-    painterly(mats['M_Hana_MossRoofDark'], '#5E7038', '#7D8A44', scale=1.8, stretch=(1, 1, 1))
+    shingles = dict(horiz='y', width=0.34, row=0.2, mortar=0.035, mortar_hex='#3F4E2A', var=0.22, amt=0.75)
+    painterly(mats['M_Hana_MossRoof'], '#8E9A48', '#B3B05A', scale=1.6, stretch=(1, 1, 1), mix=0.55, tiles=shingles)
+    painterly(mats['M_Hana_MossRoofDark'], '#5E7038', '#7D8A44', scale=1.8, stretch=(1, 1, 1), tiles=shingles)
 
-    M_STONE = painterly(None, '#B0927C', '#CBAE92', scale=3.2, stretch=(1, 1, 2.2), grad=(3.6, 5.2, '#7E8A52', 0.6),
+    M_STONE = painterly(None, '#9C7864', '#B48C74', scale=3.2, stretch=(1, 1, 2.2), grad=(-1.6, -0.7, '#7E8A52', 0.6),
+                      tiles=dict(horiz='xy', width=0.3, row=0.13, mortar=0.05, mortar_hex='#C9B9A2', var=0.28, amt=0.9),
                       shadow_tint=(0.62, 0.58, 0.8, 1), ao=0.5)
     M_STONE.name = 'NPR_ChimneyStone'
     M_CAP = L.mat_npr('NPR_ChimneyCap', '#5C5550', step=0.2)
@@ -253,3 +305,86 @@ def build(house, npr_lib, coll, prop_holes, ground_z=0.1):
                   mats=[M_STEP], coll=coll, parent=house, vertices=9, radius=1, depth=1, bevel=0.03)
         jitter_verts(ob, 0.025, 300 + i)
     prop_holes.append((*world_xy(-1.3, -5.0), 1.0))
+
+    # ---- 9. architectural detail pass (user: 'nha chua du chi tiet')
+    M_SHUT = painterly(None, '#4E7E86', '#669A9C', scale=7.0, stretch=(0.3, 0.3, 1.0), shadow_tint=(0.55, 0.6, 0.85, 1)); M_SHUT.name = 'NPR_Shutter'
+    M_SHUT_D = L.mat_npr('NPR_ShutterBatten', '#3D6670')
+    M_WREATH = L.mat_npr('NPR_Wreath', '#4F7A3A', term=0.3)
+    M_BERRY = L.mat_npr('NPR_Berry', '#C8463C', step=0.1)
+    M_ROSE = [L.mat_npr('NPR_Rose_A', '#E98B9C', term=0.35), L.mat_npr('NPR_Rose_B', '#F6E2D6', term=0.3), L.mat_npr('NPR_Bloom_Y', '#F4CE5A', term=0.3)]
+    M_VINE = painterly(None, '#3F6A34', '#5E8A3E', scale=9.0, stretch=(1, 1, 1)); M_VINE.name = 'NPR_Vine'
+    M_STRAW = L.mat_npr('NPR_Straw', '#D9B25E', term=0.3)
+    M_TIN = L.mat_npr('NPR_WateringCan', '#7FA2AA', term=0.25, ao=0.3)
+    M_BHOUSE = L.mat_npr('NPR_BirdHouse', '#D88A5A', term=0.3)
+
+    def shutter(name, cx, cy, cz, rz, w=0.36, h=0.98):
+        """plank shutter: 3 boards + 2 battens, built flat then rotated onto the wall (rz=0 -> wall faces -Y)."""
+        rot = Matrix.Rotation(rz, 4, 'Z')
+        for k in range(3):
+            off = rot @ Vector(((k - 1) * w / 3, 0, 0))
+            prim('cube', name + '_Board', (cx + off.x, cy + off.y, cz + rng.uniform(-0.015, 0.015)), (w / 3 - 0.012, 0.04, h), (0, 0, rz),
+                 mats=[M_SHUT], coll=coll, parent=house, bevel=0.008, size=1)
+        for zz in (-0.3, 0.3):
+            off = rot @ Vector((0, -0.035, 0))
+            prim('cube', name + '_Batten', (cx + off.x, cy + off.y, cz + zz * h), (w + 0.02, 0.03, 0.07), (0, 0, rz),
+                 mats=[M_SHUT_D], coll=coll, parent=house, bevel=0.006, size=1)
+    for x in (1.25 - 0.66, 1.25 + 0.66):
+        shutter('Shutter_L', x, -2.58, 2.05, 0.0)
+    for x in (3.65 - 0.66, 3.65 + 0.66):
+        shutter('Shutter_R', x, -2.28, 1.95, 0.0)
+    for y in (-0.66, 0.66):
+        shutter('Shutter_Side', -2.33, y, 2.15, math.radians(90))
+
+    # door wreath with berries
+    prim('torus', 'Door_Wreath', (-0.5, -2.74, 1.62), (1, 1, 1), (math.radians(90), 0, 0), mats=[M_WREATH], coll=coll, parent=house,
+         major_radius=0.16, minor_radius=0.05, major_segments=16, minor_segments=6)
+    for k in range(7):
+        a = k / 7 * 2 * math.pi + 0.3
+        prim('ico_sphere', 'Wreath_Berry', (-0.5 + 0.16 * math.cos(a), -2.79, 1.62 + 0.16 * math.sin(a)), (0.032,) * 3,
+             mats=[M_BERRY], coll=coll, parent=house, subdivisions=1, radius=1)
+
+    # flower box under the upper round window
+    prim('cube', 'UpperFlowerBox', (0.0, -2.74, 3.62), (0.86, 0.22, 0.17), mats=[M_LOG], coll=coll, parent=house, bevel=0.015, size=1)
+    for k in range(9):
+        x = -0.36 + k * 0.09 + rng.uniform(-0.02, 0.02)
+        prim('ico_sphere', 'UpperBox_Leaf', (x, -2.76, 3.74), (0.075, 0.07, 0.06), mats=[M_VINE], coll=coll, parent=house, subdivisions=1, radius=1)
+        if k % 2 == 0:
+            prim('ico_sphere', 'UpperBox_Flower', (x + 0.02, -2.82, 3.8 + rng.uniform(0, 0.04)), (0.045,) * 3,
+                 mats=[M_ROSE[k // 2 % 3]], coll=coll, parent=house, subdivisions=1, radius=1)
+
+    # climbing rose up the front-left corner and along under the eave
+    pts = [Vector((-2.2, -2.66, 0.9 + 0.22 * i)) for i in range(9)] + [Vector((-2.05 + 0.2 * i, -2.66, 2.85 + 0.05 * math.sin(i))) for i in range(3)]
+    for i, pp in enumerate(pts):
+        for j in range(4):
+            q = pp + Vector((rng.uniform(-0.16, 0.16), rng.uniform(-0.06, 0.02), rng.uniform(-0.12, 0.12)))
+            r = rng.uniform(0.08, 0.13)
+            prim('ico_sphere', 'Rose_Leaf', q, (r, r * 0.6, r * 0.85), (0, 0, rng.uniform(0, 6)), mats=[M_VINE], coll=coll, parent=house,
+                 subdivisions=1, radius=1)
+        if i % 2 == 0 or i > 8:
+            q = pp + Vector((rng.uniform(-0.12, 0.12), -0.1, rng.uniform(-0.08, 0.08)))
+            prim('ico_sphere', 'Rose_Bloom', q, (0.06,) * 3, mats=[M_ROSE[0]], coll=coll, parent=house, subdivisions=1, radius=1)
+
+    # broom leaning by the door
+    lean = math.radians(14)
+    prim('cylinder', 'Broom_Stick', (0.12, -2.8, GZ + 0.85), (0.022, 0.022, 1.45), (0, lean, 0), mats=[M_LOG], coll=coll, parent=house,
+         vertices=6, radius=1, depth=1)
+    prim('cone', 'Broom_Bristle', (-0.02, -2.84, GZ + 0.18), (0.13, 0.06, 0.36), (0, lean, 0), mats=[M_STRAW], coll=coll, parent=house,
+         vertices=10, radius1=1, radius2=0.35, depth=1)
+
+    # watering can next to the vegetable bed
+    wc = Vector((1.95, -4.2, GZ))
+    prim('cylinder', 'Can_Body', wc + Vector((0, 0, 0.17)), (0.14, 0.14, 0.32), mats=[M_TIN], coll=coll, parent=house, vertices=12, radius=1, depth=1)
+    prim('cylinder', 'Can_Spout', wc + Vector((0.2, 0, 0.26)), (0.025, 0.025, 0.36), (0, math.radians(55), 0), mats=[M_TIN], coll=coll, parent=house,
+         vertices=6, radius=1, depth=1)
+    prim('torus', 'Can_Handle', wc + Vector((-0.04, 0, 0.35)), (1, 1, 1), (math.radians(90), 0, 0), mats=[M_TIN], coll=coll, parent=house,
+         major_radius=0.1, minor_radius=0.015, major_segments=12, minor_segments=4)
+
+    # bird house on a post at the corner of the vegetable bed
+    bp = Vector((5.75, -5.3, GZ))
+    prim('cube', 'BirdPost', bp + Vector((0, 0, 1.05)), (0.08, 0.08, 2.1), mats=[M_LOG], coll=coll, parent=house, bevel=0.01, size=1)
+    prim('cube', 'BirdHouse', bp + Vector((0, 0, 2.25)), (0.32, 0.3, 0.34), mats=[M_BHOUSE], coll=coll, parent=house, bevel=0.01, size=1)
+    for sgn in (-1, 1):
+        prim('cube', 'BirdHouse_Roof', bp + Vector((sgn * 0.11, 0, 2.5)), (0.28, 0.4, 0.035), (0, sgn * math.radians(-38), 0),
+             mats=[M_CAP], coll=coll, parent=house, bevel=0.005, size=1)
+    prim('cylinder', 'BirdHouse_Hole', bp + Vector((0, -0.155, 2.27)), (0.05, 0.05, 0.02), (math.radians(90), 0, 0), mats=[M_DISC],
+         coll=coll, parent=house, vertices=10, radius=1, depth=1)

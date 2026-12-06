@@ -31,3 +31,13 @@ Tài liệu khoá Coloso (Tawan Sunflower) trên Drive user: **không** copy/com
 - Có hai file này: `--look sunset` dùng lá và cỏ của bài 7–8.
 - Không có: build tự quay về atlas tự vẽ (`T_GrassV2_Atlas_Wisp`, `T_GouacheLeaf_*`).
 - Tuyệt đối không commit hoặc pack các file này vào .blend.
+
+## Nâng cấp nhà v003e/f (`05_blender/house_plus.py`, chỉ chạy với `--look sunset`)
+- `build_day01.py` gọi `house_plus.build(house, L, C_PROPS, PROP_HOLES)` ngay sau dây phơi.
+- Mọi đạo cụ được parent vào nhà và dùng toạ độ object space của nhà:
+  - Mặt cửa quay về −Y, cửa ở x −0.5, mặt đất ở z ≈ 0.1.
+  - Thân chính x −2.26..2.26, cánh phải x 2.3..5.0.
+  - Cửa sổ trước: (1.25, −2.5, 2.05), (3.65, −2.2, 1.95), (0, −2.6, 4.1). Đèn lồng (−1.55, −2.93, 2.2).
+- `painterly(m, c1, c2, …, grad, tiles, patches)` thay material phẳng của asset nhà.
+  - Chỉ đổi material trong scene. File asset gốc ở ASSET_LIBRARY không bị sửa.
+- Thêm camera `--cam H` (cận nhà) để kiểm tra chi tiết.
