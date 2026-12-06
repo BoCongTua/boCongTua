@@ -85,7 +85,22 @@ def ng_toon_light():
     b.link(d.outputs[0], s2r.inputs[0])
     bw = b.new('ShaderNodeRGBToBW', 150, 0)
     b.link(s2r.outputs['Color'], bw.inputs[0])
-    b.link(bw.outputs[0], go.inputs['Light'])
+    # Ghibli cloud shadows: big soft-edged world-space blobs drifting over the land (shared by every NPR material)
+    cs = b.new('ShaderNodeTexNoise', -160, -300, label='cloud shadow'); cs.inputs['Scale'].default_value = 0.011
+    cs.inputs['Detail'].default_value = 3; cs.inputs['Roughness'].default_value = 0.55
+    sx = b.new('ShaderNodeVectorMath', -340, -300, operation='MULTIPLY'); sx.inputs[1].default_value = (1, 1, 0.15)
+    b.link(geo.outputs['Position'], sx.inputs[0]); b.link(sx.outputs[0], cs.inputs['Vector'])
+    cm = b.new('ShaderNodeMapRange', 0, -300, interpolation_type='SMOOTHSTEP')
+    cm.inputs['From Min'].default_value = 0.53; cm.inputs['From Max'].default_value = 0.58
+    cm.inputs['To Min'].default_value = 0.0; cm.inputs['To Max'].default_value = 0.88          # shadow amount
+    b.link(cs.outputs['Factor'], cm.inputs['Value'])
+    sz = b.new('ShaderNodeSeparateXYZ', -160, -480); b.link(geo.outputs['Position'], sz.inputs[0])
+    hm = b.new('ShaderNodeMapRange', 0, -480); hm.inputs['From Min'].default_value = 45; hm.inputs['From Max'].default_value = 70
+    hm.inputs['To Min'].default_value = 1.0; hm.inputs['To Max'].default_value = 0.0; b.link(sz.outputs['Z'], hm.inputs['Value'])
+    sa = b.new('ShaderNodeMath', 120, -350, operation='MULTIPLY'); b.link(cm.outputs['Result'], sa.inputs[0]); b.link(hm.outputs['Result'], sa.inputs[1])
+    one = b.new('ShaderNodeMath', 220, -250, operation='SUBTRACT'); one.inputs[0].default_value = 1.0; b.link(sa.outputs[0], one.inputs[1])
+    mul = b.new('ShaderNodeMath', 220, -100, operation='MULTIPLY'); b.link(bw.outputs[0], mul.inputs[0]); b.link(one.outputs[0], mul.inputs[1])
+    b.link(mul.outputs[0], go.inputs['Light'])
     return ng
 
 def ng_half_lambert():
@@ -305,7 +320,8 @@ def convert_principled_to_npr(m, ground_names=('M_Hana_Grass',), overrides=None)
     emis = None
     if es > 0.01 and max(ec[:3]) > 0.01:
         emis = (ec[0] * es * 0.55, ec[1] * es * 0.55, ec[2] * es * 0.55, 1)
-    kw = (overrides or {}).get(m.name, {})
+    kw = dict((overrides or {}).get(m.name, {}))
+    emis = kw.pop('emission', emis)                  # an override replaces the asset's own emission
     mat_npr(m.name, base_lin=base, emission=emis, mat=m, **kw)
 
 def mat_ground(name='NPR_Ground', mat=None, path_attr='path'):

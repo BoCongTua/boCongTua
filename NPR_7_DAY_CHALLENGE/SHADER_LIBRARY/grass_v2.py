@@ -93,13 +93,21 @@ def ng_grass_color(scale=0.19):
     geo = b.new('ShaderNodeNewGeometry', -700, 200)
     nz = b.new('ShaderNodeTexNoise', -480, 150); nz.inputs['Detail'].default_value = 2
     b.link(geo.outputs['Position'], nz.inputs['Vector']); b.link(gi.outputs['Scale'], nz.inputs['Scale'])
+    # large colour fields (whole slopes lighter / darker) so far land is not one flat green
+    nl = b.new('ShaderNodeTexNoise', -480, -100, label='large fields'); nl.inputs['Scale'].default_value = 0.018; nl.inputs['Detail'].default_value = 1
+    b.link(geo.outputs['Position'], nl.inputs['Vector'])
+    mxf = b.new('ShaderNodeMix', -330, 50); sock(mxf.inputs, 'Factor', 'VALUE').default_value = 0.5
+    b.link(nz.outputs['Factor'], sock(mxf.inputs, 'A', 'VALUE')); b.link(nl.outputs['Factor'], sock(mxf.inputs, 'B', 'VALUE'))
+    con = b.new('ShaderNodeMapRange', -250, -50); con.inputs['From Min'].default_value = 0.3; con.inputs['From Max'].default_value = 0.7
+    con.inputs['To Min'].default_value = 0.12; con.inputs['To Max'].default_value = 0.8
+    b.link(sock(mxf.outputs, 'Result', 'VALUE'), con.inputs['Value'])
     ramp = b.new('ShaderNodeValToRGB', -200, 0); ramp.color_ramp.interpolation = 'LINEAR'
     e = ramp.color_ramp.elements
     e[0].position, e[0].color = GRASS_COLOR[0][0], hexlin(GRASS_COLOR[0][1])
     e[1].position, e[1].color = GRASS_COLOR[-1][0], hexlin(GRASS_COLOR[-1][1])
     for p, h in GRASS_COLOR[1:-1]:
         x = e.new(p); x.color = hexlin(h)
-    b.link(nz.outputs['Factor'], ramp.inputs[0]); b.link(ramp.outputs[0], go.inputs['Color']); b.link(nz.outputs['Factor'], go.inputs['Fac'])
+    b.link(con.outputs['Result'], ramp.inputs[0]); b.link(ramp.outputs[0], go.inputs['Color']); b.link(con.outputs['Result'], go.inputs['Fac'])
     return ng
 
 # =====================================================================================  geometry nodes

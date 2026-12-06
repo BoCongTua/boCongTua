@@ -81,9 +81,9 @@ def path_dist(x, y):
 def height(x, y):
     # valley floor around x~5, hills both sides (left one closer and steeper = framing)
     xl = np.maximum(0, -(x + 12)); xr = np.maximum(0, x - 24)
-    h = 22 * (1 - np.exp(-(xl / 22) ** 1.6)) + 0.06 * xl + 15 * (1 - np.exp(-(xr / 26) ** 1.7)) + 0.05 * xr
+    h = 22 * (1 - np.exp(-(xl / 22) ** 1.6)) + 0.06 * xl + 10 * (1 - np.exp(-(xr / 30) ** 1.7)) + 0.03 * xr
     yb = np.maximum(0, y - 45)
-    h += 16 * (1 - np.exp(-(yb / 55) ** 1.5))            # land rising gently behind the house
+    h += 6 * (1 - np.exp(-(yb / 70) ** 1.5))             # land rising gently behind the house (low: keeps the sky open)
     h += 1.3 * np.sin(x * 0.07 + 0.5) * np.cos(y * 0.05)   # broad undulation
     h += 2.2 * (fbm(x * 0.03, y * 0.03, 4, 11) - 0.5) + 0.35 * (fbm(x * 0.2, y * 0.2, 2, 3) - 0.5)
     h += 2.6 * np.exp(-(((x + 13) / 7) ** 2 + ((y - 4) / 9) ** 2))   # foreground knoll (tree + bench)
@@ -100,8 +100,8 @@ def height(x, y):
 height_raw_house = 0.0
 def _hr(x, y):
     xl = max(0, -(x + 12)); xr = max(0, x - 24); yb = max(0, y - 45)
-    return float(22 * (1 - math.exp(-(xl / 22) ** 1.6)) + 0.06 * xl + 15 * (1 - math.exp(-(xr / 26) ** 1.7)) + 0.05 * xr
-                 + 16 * (1 - math.exp(-(yb / 55) ** 1.5)) + 1.3 * math.sin(x * 0.07 + 0.5) * math.cos(y * 0.05)
+    return float(22 * (1 - math.exp(-(xl / 22) ** 1.6)) + 0.06 * xl + 10 * (1 - math.exp(-(xr / 30) ** 1.7)) + 0.03 * xr
+                 + 6 * (1 - math.exp(-(yb / 70) ** 1.5)) + 1.3 * math.sin(x * 0.07 + 0.5) * math.cos(y * 0.05)
                  + 2.2 * (fbm(np.array([x * 0.03]), np.array([y * 0.03]), 4, 11)[0] - 0.5))
 height_raw_house = _hr(*HOUSE)
 
@@ -153,8 +153,9 @@ dh = np.sqrt((TX - HOUSE[0]) ** 2 + (TY - HOUSE[1]) ** 2)
 grass_mask = smoothstep(1.5, 2.5, pd) * smoothstep(5.0, 6.2, dh)
 grass_mask *= (1 - smoothstep(80, 95, TY)) * (TY > -36) * (1 - smoothstep(55, 70, np.abs(TX - 5)))
 grass_mask *= 0.55 + 0.45 * fbm(TX * 0.08, TY * 0.08, 3, 21)   # clumpy meadow
-forest_mask = (smoothstep(7, 14, TZ) * (TY > 25) * (fbm(TX * 0.025, TY * 0.025, 3, 5) > 0.45)).astype(float)
-flower_mask = ((fbm(TX * 0.06, TY * 0.06, 3, 9) > 0.56) & (grass_mask > 0.4) & (TY < 45)).astype(float)
+forest_mask = (smoothstep(5, 10, TZ) * (TY > 28) * (fbm(TX * 0.025, TY * 0.025, 3, 5) > 0.42)).astype(float)
+_fl = fbm(TX * 0.09, TY * 0.09, 3, 9) + 0.18 * (1 - smoothstep(6, 20, dh)) + 0.12 * (1 - smoothstep(2.5, 5.0, pd))
+flower_mask = ((_fl > 0.6) & (grass_mask > 0.4) & (TY < 50)).astype(float)
 
 def set_attr(me, name, arr):
     a = me.attributes.get(name) or me.attributes.new(name, 'FLOAT', 'POINT'); a.data.foreach_set('value', arr.astype(np.float32))
@@ -192,7 +193,7 @@ def append_obj(blend, name, loc, rot_z=0.0, scale=1.0, sink=0.06, coll_=C_PROPS,
     ob.location = (loc[0], loc[1], H(loc[0], loc[1]) - sink); ob.rotation_euler = (0, 0, rot_z); ob.scale = (scale,) * 3
     for s in ob.material_slots:
         if s.material: L.convert_principled_to_npr(s.material, overrides={
-            'M_Hana_Window': dict(step=0.1)})
+            'M_Hana_Window': dict(step=0.1, emission=(0.95, 0.55, 0.18, 1))})
     if hole: PROP_HOLES.append((loc[0], loc[1], hole))
     return ob
 
@@ -351,30 +352,42 @@ grass = scatter_obj('GN_GrassV2', bpy.data.node_groups['GrassV2 | Surface Deform
                     **{'Density': 20.0 * args.grass, 'Distance Min': 0.09, 'Card Width': 0.32, 'Length': 0.42,
                        'Max Distance': 100.0, 'Frustum Cos': 0.55, 'Far Scale': 0.009, 'Wind Strength': 1.0, 'Wind Speed': 1.5})
 grass.visible_shadow = False
-flowers = scatter_obj('GN_Wildflowers', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FLOW, Density=0.25,
+flowers = scatter_obj('GN_Wildflowers', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FLOW, Density=0.9,
                       **{'Distance Min': 0.6, 'Scale Min': 0.55, 'Scale Max': 1.0, 'Mask Name': 'flowermask', 'Seed': 3, 'Sink': 0.05})
 flowers.visible_shadow = False
-forest = scatter_obj('GN_FarForest', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FAR, Density=0.09,
-                     **{'Distance Min': 3.6, 'Scale Min': 0.9, 'Scale Max': 1.5, 'Mask Name': 'forestmask', 'Seed': 8, 'Sink': 0.3})
+forest = scatter_obj('GN_FarForest', bpy.data.node_groups['NPR_InstanceScatter'], Collection=C_FAR, Density=0.16,
+                     **{'Distance Min': 3.2, 'Scale Min': 1.2, 'Scale Max': 2.1, 'Mask Name': 'forestmask', 'Seed': 8, 'Sink': 2.2})
 
 # ================================================================ sky
-def cloud(name, center, size, seed):
+def cloud(name, center, size, seed, n=18, tower=1.0):
+    """Ghibli cumulus: many blobs, big round towers on top, FLAT bottom (vertices clamped to the base)."""
     r = random.Random(seed); parts = []
-    for i in range(9):
-        off = Vector((r.uniform(-1, 1) * size * 1.4, r.uniform(-0.3, 0.3) * size, r.uniform(0, 0.6) * size * (1 - abs(i - 4) / 5)))
-        ob = blob('%s_%d' % (name, i), Vector(center) + off, size * r.uniform(0.45, 0.8), squash=0.75, seed=seed + i, coll_=C_SKY)
+    for i in range(n):
+        t = i / (n - 1)
+        u = r.uniform(-1, 1)
+        rad = size * r.uniform(0.35, 0.75) * (1.15 - 0.6 * abs(u))
+        off = Vector((u * size * 1.9, r.uniform(-0.35, 0.35) * size, rad * 0.55 + tower * size * 0.9 * max(0, 1 - abs(u) * 1.3) * r.uniform(0.3, 1.0)))
+        ob = blob('%s_%d' % (name, i), Vector(center) + off, rad, squash=0.9, seed=seed + i, coll_=C_SKY)
         ob.data.materials.append(M_CLOUD); ob.visible_shadow = False; parts.append(ob)
     bpy.ops.object.select_all(action='DESELECT')
     for p in parts: p.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); parts[0].name = name
-    return parts[0]
-for i, (cx, cy, cz, s) in enumerate([(-230, 900, 160, 46), (90, 1000, 230, 60), (360, 950, 150, 42), (-560, 1000, 250, 52), (620, 980, 120, 36)]):
-    cloud('Cloud_%d' % i, (cx, cy, cz), s, 100 + i * 7)
+    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); ob = parts[0]; ob.name = name
+    mw = ob.matrix_world; base = center[2] + size * 0.05
+    inv = mw.inverted()
+    for v in ob.data.vertices:                     # flat cloud base
+        w = mw @ v.co
+        if w.z < base: v.co = inv @ Vector((w.x, w.y, base))
+    return ob
+# cumulus bank on the horizon (seen above the far mountains) + a few high puffs
+for i, (cx, cy, cz, sz, tw) in enumerate([(-120, 1250, 95, 70, 1.2), (180, 1350, 110, 95, 1.5), (520, 1300, 90, 80, 1.1),
+                                          (850, 1200, 80, 60, 0.9), (-480, 1300, 100, 75, 1.0), (330, 900, 260, 40, 0.5),
+                                          (-200, 850, 300, 34, 0.4), (700, 950, 240, 38, 0.5)]):
+    cloud('Cloud_%d' % i, (cx, cy, cz), sz, 100 + i * 7, n=22 if tw > 0.8 else 10, tower=tw)
 
 # ================================================================ light
 sun = bpy.data.objects.new('Sun_Key', bpy.data.lights.new('Sun_Key', 'SUN')); C_LIGHT.objects.link(sun)
 sun.data.energy = math.pi; sun.data.angle = math.radians(1.5); sun.data.color = (1, 1, 1)
-sun_from = Vector((-0.72, -0.42, 0.55)).normalized()
+sun_from = Vector((0.62, -0.48, 0.5)).normalized()   # side-front light from the right, ~32 deg
 sun.rotation_euler = sun_from.to_track_quat('Z', 'Y').to_euler()
 
 # ================================================================ cameras (3 composition studies)
@@ -390,6 +403,7 @@ CAMS = {
     # B - high overlook: the valley reads as a whole, house small = solitude / scale
     'B': look_cam('CAM_B_Overlook', (-46.0, -22.0, H(-46.0, -22.0) + 6.0), (9.0, 40.0, hz - 1.0), 40, 0.05),
     # C - telephoto frame: compressed depth, house framed between FG tree and right tree, mountains loom
+    'D': look_cam('CAM_D_Hero_Sky', (-17.0, -26.0, H(-17.0, -26.0) + 1.9), (6.0, 36.0, hz + 7.5), 42, 0.0),
     'C': look_cam('CAM_C_Tele_Frame', (-20.0, -34.0, H(-20.0, -34.0) + 2.6), (7.0, 36.0, hz + 4.0), 62, 0.08),
 }
 scene.camera = CAMS[args.cam]
