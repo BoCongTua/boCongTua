@@ -38,6 +38,8 @@ def painterly(m, c1, c2, scale=2.2, stretch=(1.0, 1.0, 0.3), mix=0.5, grad=None,
         # 2D 'wall' coordinates: horizontal = y (roof slopes, ridge along Y) or x+y (walls facing X or Y), vertical = z
         if horiz == 'y':
             hz_ = sz.outputs['Y']
+        elif horiz == 'x':
+            hz_ = sz.outputs['X']
         else:
             ad = b.new('ShaderNodeMath', -1220, y0, operation='ADD'); b.link(sz.outputs['X'], ad.inputs[0]); b.link(sz.outputs['Y'], ad.inputs[1])
             hz_ = ad.outputs[0]
