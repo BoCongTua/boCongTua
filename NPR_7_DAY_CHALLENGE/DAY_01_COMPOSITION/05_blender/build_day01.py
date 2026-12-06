@@ -310,6 +310,9 @@ def laundry(a, b):
         box('Laundry_Cloth', (w, 0.02, h), (p.x, p.y, p.z - h / 2), (rng.uniform(-0.05, 0.05), 0, ang), M_CLOTH[k % 4], bevel=0)
 laundry((-2.6, 37.0), (2.2, 41.6))
 PROP_HOLES += [(-2.6, 37.0, 0.5), (2.2, 41.6, 0.5)]
+if SUNSET:   # v003e (user: 'nha qua so sai' / 'nang cap canh'): painterly cottage, chimney smoke, window light, yard props
+    import house_plus
+    house_plus.build(house, L, C_PROPS, PROP_HOLES)
 
 # ================================================================ trees
 def blob(name, center, radius, squash=0.82, seed=0, coll_=C_VEG):
@@ -458,6 +461,8 @@ CAMS = {
     'B': look_cam('CAM_B_Overlook', (-46.0, -22.0, H(-46.0, -22.0) + 6.0), (9.0, 40.0, hz - 1.0), 40, 0.05),
     # C - telephoto frame: compressed depth, house framed between FG tree and right tree, mountains loom
     'D': look_cam('CAM_D_Hero_Sky', (-17.0, -26.0, H(-17.0, -26.0) + 1.9), (6.0, 36.0, hz + 7.5), 42, 0.0),
+    # H - house close-up (breakdown / detail check)
+    'H': look_cam('CAM_H_House_Detail', (-1.5, 18.5, H(-1.5, 18.5) + 2.2), (7.5, 34.0, hz + 2.8), 38, 0.0),
     'C': look_cam('CAM_C_Tele_Frame', (-20.0, -34.0, H(-20.0, -34.0) + 2.6), (7.0, 36.0, hz + 4.0), 62, 0.08),
 }
 scene.camera = CAMS[args.cam]
