@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'DAY_01_COMPOSITION', '05_blen
 import house_plus as HP
 
 L = None; COLL = None; ROOT = None; M = {}
+DETAIL = 1          # 2 = v002 (lathe flour sacks, fine wisteria racemes, falling-water ribbon + splash), see props_v2()
 OUTLINE_PARTS = []
 rng = random.Random(202)
 
@@ -350,14 +351,14 @@ def water_wheel():
         box('FlumePost', (cx, y, (ft - 0.1 - 1.3) / 2), (0.2, 0.2, ft - 0.1 + 1.3), M['timber'], 0.02)
         box('FlumeCross', (cx, y, ft - 0.15), (1.1, 0.16, 0.16), M['timber'], 0.02)
     # falling water sheet from the flume lip onto the paddles
-    for k in range(4):
+    for k in range(4 if DETAIL < 2 else 0):
         t = k / 3
         box('FlumeFall', (cx, cy + 0.05 - 0.25 * t, ft - 0.25 - 0.35 * t), (0.66, 0.05, 0.4), M['water'], 0.0, rot=(math.radians(40 + 25 * t), 0, 0))
 
 
 def props():
     # flour sacks beside the door
-    for k, (x, y, z, s) in enumerate([(2.35, -3.35, 1.3, 1.0), (2.85, -3.2, 1.3, 0.9), (2.55, -3.3, 1.78, 0.85), (2.2, -3.9, 0.45, 0.95)]):
+    for k, (x, y, z, s) in enumerate([] if DETAIL >= 2 else [(2.35, -3.35, 1.3, 1.0), (2.85, -3.2, 1.3, 0.9), (2.55, -3.3, 1.78, 0.85), (2.2, -3.9, 0.45, 0.95)]):
         ob = HP.prim('uv_sphere', 'Sack', (x, y, z), (0.32 * s, 0.26 * s, 0.4 * s), (0, 0, rng.uniform(-0.4, 0.4)), mats=[M['sack']],
                      coll=COLL, parent=ROOT, smooth=True, segments=14, ring_count=8, radius=1)
         HP.jitter_verts(ob, 0.025, 60 + k); OUTLINE_PARTS.append(ob)
@@ -380,7 +381,7 @@ def props():
         HP.prim('cone', 'WheatEar', (-3.15 + (k % 7) * 0.08, -3.75 + (k // 7) * 0.15 - 0.07, 0.75), (0.03, 0.03, 0.3),
                 (rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), 0), mats=[M['bread']], coll=COLL, parent=ROOT, vertices=5, radius1=1, radius2=0.2, depth=1)
     # wisteria hanging from the jetty on the left half (clusters = cones of small balls)
-    for k in range(11):
+    for k in range(11 if DETAIL < 2 else 0):
         x = 1.7 + k * 0.19 + rng.uniform(-0.05, 0.05); y = -3.25 + rng.uniform(-0.08, 0.08)
         ln = rng.uniform(0.45, 0.85)
         for j in range(7):
@@ -402,12 +403,100 @@ def props():
             major_radius=0.16, minor_radius=0.035, major_segments=12, minor_segments=5)
 
 
+# ------------------------------------------------------------------ v002 detail pass
+def lathe(name, prof, loc, scale=1.0, segs=16, mat=None, jitter=0.0, seed=0, rot_z=0.0, tilt=(0.0, 0.0)):
+    """revolve a (radius, z) profile around Z -> closed mesh (poles at both ends)."""
+    r_ = random.Random(seed); vs = []; fs = []
+    ring = [(r, z) for r, z in prof if r > 1e-4]
+    vs.append((0, 0, prof[0][1]))
+    for (r, z) in ring:
+        for k in range(segs):
+            a = 2 * math.pi * k / segs; j = 1 + r_.uniform(-jitter, jitter)
+            vs.append((r * j * math.cos(a), r * j * math.sin(a), z))
+    vs.append((0, 0, prof[-1][1])); top = len(vs) - 1
+    for k in range(segs): fs.append((0, 1 + (k + 1) % segs, 1 + k))
+    for i in range(len(ring) - 1):
+        a0, a1 = 1 + i * segs, 1 + (i + 1) * segs
+        for k in range(segs): fs.append((a0 + k, a0 + (k + 1) % segs, a1 + (k + 1) % segs, a1 + k))
+    b0 = 1 + (len(ring) - 1) * segs
+    for k in range(segs): fs.append((b0 + k, b0 + (k + 1) % segs, top))
+    ob = mesh_obj(name, vs, fs, mat, smooth=True)
+    ob.location = loc; ob.scale = (scale, scale, scale); ob.rotation_euler = (tilt[0], tilt[1], rot_z)
+    return ob
+
+SACK = [(0.0, 0.0), (0.24, 0.0), (0.33, 0.07), (0.36, 0.2), (0.35, 0.38), (0.3, 0.52), (0.18, 0.62), (0.075, 0.68),
+        (0.07, 0.72), (0.12, 0.76), (0.15, 0.8), (0.1, 0.84), (0.0, 0.85)]
+
+def mat_fall():
+    """falling water: pale cyan with white streaks running down (stretched noise on Object Z), foam toward the bottom."""
+    m = L.mat_new('NPR_Mill_FallingWater'); b = L.NB(m.node_tree)
+    tc = b.new('ShaderNodeTexCoord', -1100, 0); mp = b.new('ShaderNodeMapping', -920, 0)
+    mp.inputs['Scale'].default_value = (14.0, 14.0, 1.2); b.link(tc.outputs['Object'], mp.inputs['Vector'])
+    nz = b.new('ShaderNodeTexNoise', -740, 0); nz.inputs['Scale'].default_value = 3.0; nz.inputs['Detail'].default_value = 2.0
+    b.link(mp.outputs['Vector'], nz.inputs['Vector'])
+    cr = b.new('ShaderNodeValToRGB', -560, 0); e = cr.color_ramp.elements; cr.color_ramp.interpolation = 'CONSTANT'
+    e[0].position = 0.0; e[0].color = L.hexlin('#8FD3E6'); e[1].position = 0.56; e[1].color = L.hexlin('#F2FBFF')
+    b.link(nz.outputs['Fac'], cr.inputs['Factor'])
+    g = b.new('ShaderNodeGroup', -300, 0); g.node_tree = bpy.data.node_groups['NPR_Surface']
+    b.link(cr.outputs['Color'], g.inputs['Base Color']); g.inputs['Emission'].default_value = (0.08, 0.14, 0.17, 1)
+    g.inputs['Step'].default_value = 0.1; g.inputs['AO Strength'].default_value = 0.0
+    o = b.new('ShaderNodeOutputMaterial', 0, 0); b.link(g.outputs['Shader'], o.inputs['Surface'])
+    return m
+
+def props_v2():
+    M['foam'] = L.mat_npr('NPR_Mill_Foam', '#F4FAFB', shadow_tint=(0.78, 0.86, 0.98, 1), step=0.15, soft=0.2, ao=0.0)
+    M['fall'] = mat_fall()
+    M['wis3'] = [L.mat_npr('NPR_Wisteria_Top', '#DCCFF4', term=0.3), L.mat_npr('NPR_Wisteria_Mid', '#B597E8', term=0.3),
+                 L.mat_npr('NPR_Wisteria_Tip', '#8461CC', term=0.35)]
+    r_ = random.Random(77)
+    # flour sacks: revolved profile with a tied neck and a ruffled top, slumped (non-uniform scale + tilt)
+    for k, (x, y, z, s, sq) in enumerate([(2.35, -3.4, 1.1, 0.95, 0.9), (2.95, -3.25, 1.1, 0.85, 0.95), (2.62, -3.35, 1.62, 0.8, 0.85),
+                                           (2.15, -3.95, 0.0, 0.9, 0.92), (1.75, -4.15, 0.0, 0.75, 1.0)]):
+        ob = lathe('SackV2', SACK, (x, y, z), s, 18, M['sack'], jitter=0.06, seed=k, rot_z=r_.uniform(0, 6),
+                   tilt=(r_.uniform(-0.12, 0.12), r_.uniform(-0.12, 0.12)))
+        ob.scale = (s, s * sq, s * 0.92)
+        lathe('SackTieV2', [(0.0, 0.0), (0.085, 0.0), (0.085, 0.045), (0.0, 0.045)], (0, 0, 0.665), 1.0, 10, M['iron'], seed=k).parent = ob
+    # wisteria racemes: many small florets, light at the top -> deep violet at the tip, drooping and swaying
+    for k in range(17):
+        x = 1.62 + k * 0.135 + r_.uniform(-0.04, 0.04); y = -3.22 + r_.uniform(-0.1, 0.06)
+        ln = r_.uniform(0.5, 1.05) * (1.0 - 0.35 * abs(k - 8) / 8); sway = r_.uniform(-0.08, 0.08)
+        n = int(10 + ln * 10)
+        for j in range(n):
+            t = j / (n - 1); r = 0.075 * (1 - 0.62 * t) * r_.uniform(0.85, 1.1)
+            a = r_.uniform(0, 6.28); rad = 0.05 * (1 - 0.7 * t)
+            p = (x + math.cos(a) * rad + sway * t * t, y + math.sin(a) * rad * 0.7, 3.48 - t * ln)
+            mt = M['wis3'][0 if t < 0.33 else (1 if t < 0.7 else 2)]
+            HP.prim('ico_sphere', 'WisteriaV2', p, (r, r, r * 1.15), mats=[mt], coll=COLL, parent=ROOT, subdivisions=1, radius=1)
+        for j in range(3):
+            HP.prim('uv_sphere', 'WisteriaLeafV2', (x + r_.uniform(-0.18, 0.18), y + 0.04, 3.52 + r_.uniform(-0.04, 0.04)),
+                    (0.17, 0.07, 0.035), (0, r_.uniform(-0.5, 0.5), r_.uniform(-0.6, 0.6)), mats=[M['leaf']], coll=COLL, parent=ROOT,
+                    smooth=True, segments=8, ring_count=5, radius=1)
+    # falling water: ribbon from the flume lip, hugging the wheel on the downstream (-Y) side, into the stream
+    cx, cy, cz, R, W = 4.6, 0.35, 1.75, 2.05, 0.78
+    def fall(u, v):
+        a = math.radians(94 + 60 * u); rr = R * 0.97
+        if u > 1: a = math.radians(154); rr = R * 0.97 + 0.4 * (u - 1)          # leaves the wheel, drops straight down
+        w = 0.42 * (1 - 0.25 * u)
+        return (cx - w / 2 + w * v, cy + rr * math.cos(a), cz + rr * math.sin(a) - (2.2 * (u - 1) if u > 1 else 0))
+    ob = grid_surface('FallingWater', 16, 2, lambda u, v: fall(u * 1.55, v), M['fall'], 0.03); OUTLINE_PARTS.remove(ob)
+    # splash: foam puffs where water and paddles hit the stream + a flat foam ring
+    for j in range(16):
+        a = r_.uniform(0, 6.28); d = r_.uniform(0.0, 0.9); r = r_.uniform(0.12, 0.3) * (1.1 - 0.5 * d)
+        p = (cx + math.cos(a) * d * 0.7, cy - 1.15 + math.sin(a) * d * 1.3, -0.3 + r * 0.25)
+        HP.prim('ico_sphere', 'Splash', p, (r, r, r * 0.6), mats=[M['foam']], coll=COLL, parent=ROOT, subdivisions=2, radius=1)
+    for j in range(10):
+        a = r_.uniform(0, 6.28); d = r_.uniform(1.0, 2.0)
+        HP.prim('uv_sphere', 'FoamFleck', (cx + math.cos(a) * d * 0.8, cy - 1.0 + math.sin(a) * d * 1.4, -0.29), (r_.uniform(0.12, 0.3), r_.uniform(0.05, 0.1), 0.012),
+                (0, 0, r_.uniform(0, 3)), mats=[M['foam']], coll=COLL, parent=ROOT, segments=10, ring_count=4, radius=1)
+
+
 def build(npr_lib, coll, loc=(0, 0, 0), rot_z=0.0, outline=True, smoke=True):
     global L, COLL, ROOT
     L = npr_lib; HP.L = npr_lib; COLL = coll
     ROOT = bpy.data.objects.new('MillBakery_ROOT', None); coll.objects.link(ROOT)
     ROOT.location = loc; ROOT.rotation_euler = (0, 0, rot_z)
     materials(); anchor_object_space(ROOT); body(); roof(); chimney_and_oven(smoke); openings(); water_wheel(); props()
+    if DETAIL >= 2: props_v2()
     if outline:
         for ob in OUTLINE_PARTS: add_outline(ob, 0.03)
     return ROOT

@@ -23,6 +23,9 @@ ap.add_argument('--samples', type=int, default=8); ap.add_argument('--out', defa
 ap.add_argument('--save', default=''); ap.add_argument('--quick', action='store_true')
 ap.add_argument('--renderpass', default='beauty'); ap.add_argument('--outline', type=int, default=1)
 ap.add_argument('--comp', type=int, default=1); ap.add_argument('--grass', type=float, default=1.0)
+ap.add_argument('--v', type=int, default=2, help='1 = v001 scene, 2 = v002 environment pass (env_v2.py + mill_kit.DETAIL 2)')
+ap.add_argument('--anim', type=float, default=0.0, help='seconds of animation (24 fps): dolly camera, turning wheel, flowing water, rising smoke')
+ap.add_argument('--frames', default='', help='optional start:end subset of the animation (for tests)')
 ap.add_argument('--baked', default='', help='SM_MillBakery.blend from bake_mill.py: swap the procedural mill for the baked asset')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 TEX = os.path.join(ROOT, 'SHADER_LIBRARY', 'textures')
@@ -45,7 +48,7 @@ if os.path.exists(os.path.join(COURSE, 'c08_grass_2.png')):   # Tawan ch.8 grass
     GV2.COURSE_GRASS = os.path.join(COURSE, 'c08_grass_2.png')
     LOOK['course_leaves'] = os.path.join(COURSE, 'c06_leaves_grid_collage.png'); LOOK['leaf_card_scale'] = 1.2
 L.build_all_groups(palette=['#3D7A3C', '#5C993F', '#86B84A', '#BFD06A'])
-SUN_FROM = Vector((0.42, -0.72, 0.55)).normalized()
+SUN_FROM = Vector((0.42, -0.72, 0.55)).normalized() if args.v < 2 else Vector((-0.5, -0.74, 0.5)).normalized()   # v2: front-left key -> lit front, shaded wheel side = volume
 scene.world = L.world_npr(top='#4F86CC', mid='#93C2E6', horizon='#F1EEDF', sun_dir=SUN_FROM, glow='#FFE6BE', glow_power=10.0, glow_amt=0.5,
                           brush=0.09, mid_pos=0.1, top_pos=0.42)
 L.ng_leaf_face_camera()
@@ -113,6 +116,8 @@ house_fp = (np.abs(TX) < 4.6) & (TY > -4.6) & (TY < 3.6)
 grass_mask = smoothstep(1.1, 1.8, pd) * smoothstep(STREAM_HW + 0.2, STREAM_HW + 0.9, ds) * (~house_fp)
 grass_mask *= (TY < 70) * (np.abs(TX) < 55) * (0.6 + 0.4 * fbm(TX * 0.1, TY * 0.1, 3, 21))
 grass_mask *= 1 - ((np.abs(TY + 11.2) < 1.6) & (np.abs(TX - 6.1) < 4.0))                 # bridge
+if args.v >= 2:
+    grass_mask *= 1 - ((TX > -24.5) & (TX < -5.5) & (TY > 2.5) & (TY < 16.5))             # wheat field
 set_attr(terrain.data, 'path', path_mask); set_attr(terrain.data, 'grassmask', grass_mask)
 set_attr(terrain.data, 'flowermask', np.zeros_like(TX))
 
@@ -123,8 +128,11 @@ for i, y in enumerate(wy):
     xc = float(stream_x(np.array([y]))[0])
     wv += [(xc - STREAM_HW - 0.4, y, -0.62), (xc + STREAM_HW + 0.4, y, -0.62)]
     if i: wf.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
-me = bpy.data.meshes.new('SM_StreamWater'); me.from_pydata(wv, [], wf); me.materials.append(M_WATER)
-water = bpy.data.objects.new('SM_StreamWater', me); C_TERR.objects.link(water)
+import env_v2 as ENV
+if args.v < 2:
+    me = bpy.data.meshes.new('SM_StreamWater'); me.from_pydata(wv, [], wf); me.materials.append(M_WATER)
+    water = bpy.data.objects.new('SM_StreamWater', me); C_TERR.objects.link(water)
+WL = -0.3
 rr = random.Random(5)
 for i in range(70):
     y = rr.uniform(-30, 40); side = rr.choice((-1, 1)); xc = float(stream_x(np.array([y]))[0])
@@ -137,6 +145,7 @@ for i in range(70):
 
 # ================================================================ hero building
 import mill_kit as MK
+MK.DETAIL = args.v
 mill = MK.build(L, C_ARCH, (0, 0, 0.0), 0.0, outline=bool(args.outline))
 if args.baked:      # game-asset check: same scene, mill = 1 mesh + 1 baked texture (smoke stays procedural)
     for ob in C_ARCH.objects:
@@ -150,24 +159,39 @@ if args.baked:      # game-asset check: same scene, mill = 1 mesh + 1 baked text
     sm.data.materials[2] = MK.M['outline']     # scene outline material (shadow-ray transparent)
     sm.modifiers['Outline'].show_render = bool(args.outline)
 
-# stone arch bridge over the stream on the path
+ENV.setup(L, MK)
+if args.v >= 2:
+    ENV.stream_water(height, stream_x, C_TERR, WL)
+# stone arch bridge over the stream on the path (v1) / wooden footbridge (v2)
 BR = Vector((6.1, -11.2, 0))
 xc = float(stream_x(np.array([BR.y]))[0])
-def bridge_fn(u, v):
-    x = xc - 3.2 + 6.4 * u; y = BR.y - 1.1 + 2.2 * v
-    return (x, y, 0.05 + 0.55 * math.sin(math.pi * u))
-MK.ROOT = None
-br = MK.grid_surface('Bridge_Deck', 24, 4, bridge_fn, MK.M['stone_l'], 0.35)
-br.parent = None
-for side in (-1, 1):
-    for i in range(12):
-        u = (i + 0.5) / 12; x, y, z = bridge_fn(u, 0.5)
-        MK.box('Bridge_Parapet', (x, BR.y + side * 1.0, z + 0.22), (0.58, 0.2, 0.38), MK.M['stone'], 0.04).parent = None
-arch = MK.grid_surface('Bridge_Arch', 20, 2, lambda u, v: (xc - 2.2 + 4.4 * u, BR.y - 1.05 + 2.1 * v, -1.3 + 1.6 * math.sin(math.pi * u)),
-                       MK.M['stone'], 0.3)
-arch.parent = None
-if args.outline:
-    for ob in (br, arch): MK.add_outline(ob, 0.03)
+if args.v >= 2:
+    ENV.footbridge(BR, xc, H, C_ARCH, bool(args.outline))
+    ENV.fence([(-0.4, -6.0), (0.5, -9.4), (2.4, -12.3)], H, C_ARCH)
+    ENV.hand_cart((-5.6, -6.4), math.radians(-25), H, C_ARCH)
+    ENV.reeds_and_pads(stream_x, H, C_VEG, WL)
+    ENV.hamlet(H, C_TERR)
+    ENV.mountains(grid, fbm, C_TERR)
+    if not args.quick: ENV.wheat_field(grid, height, fbm, C_VEG, C_HIDDEN)
+def bridge_v1():
+  global br, arch
+  def bridge_fn(u, v):
+      x = xc - 3.2 + 6.4 * u; y = BR.y - 1.1 + 2.2 * v
+      return (x, y, 0.05 + 0.55 * math.sin(math.pi * u))
+  MK.ROOT = None
+  br = MK.grid_surface('Bridge_Deck', 24, 4, bridge_fn, MK.M['stone_l'], 0.35)
+  br.parent = None
+  for side in (-1, 1):
+      for i in range(12):
+          u = (i + 0.5) / 12; x, y, z = bridge_fn(u, 0.5)
+          MK.box('Bridge_Parapet', (x, BR.y + side * 1.0, z + 0.22), (0.58, 0.2, 0.38), MK.M['stone'], 0.04).parent = None
+  arch = MK.grid_surface('Bridge_Arch', 20, 2, lambda u, v: (xc - 2.2 + 4.4 * u, BR.y - 1.05 + 2.1 * v, -1.3 + 1.6 * math.sin(math.pi * u)),
+                         MK.M['stone'], 0.3)
+  arch.parent = None
+  if args.outline:
+      for ob in (br, arch): MK.add_outline(ob, 0.03)
+
+if args.v < 2: bridge_v1()
 
 # ================================================================ vegetation
 def scatter_obj(name, ng, **kw):
@@ -214,6 +238,61 @@ CAMS = {
 }
 scene.camera = CAMS[args.cam]
 
+# ================================================================ animation (MP4 turntable-free 'establishing shot')
+if args.anim > 0:
+    FPS = 24; NF = int(round(args.anim * FPS))
+    scene.render.fps = FPS; scene.frame_start = 1; scene.frame_end = NF
+    if args.frames:
+        a_, b_ = (int(v) for v in args.frames.split(':')); scene.frame_start, scene.frame_end = a_, b_
+    def lin(fc_owner):
+        ad = fc_owner.animation_data
+        if not ad or not ad.action: return
+        for fc in L_fcurves(ad.action):
+            for k in fc.keyframe_points: k.interpolation = 'LINEAR'
+    def L_fcurves(action):          # Blender 5.x layered actions: fcurves live in channelbags
+        try: return list(action.fcurves)
+        except AttributeError: pass
+        out = []
+        for layer in action.layers:
+            for strip in layer.strips:
+                for cb in strip.channelbags: out += list(cb.fcurves)
+        return out
+    # camera: slow dolly in + slight drift right, target eases down toward the door
+    cd = bpy.data.cameras.new('CAM_ANIM'); cd.lens = 30; cd.sensor_width = 36; cd.clip_end = 3000; cd.shift_y = 0.05
+    cam = bpy.data.objects.new('CAM_ANIM', cd); C_LIGHT.objects.link(cam)
+    tgt = bpy.data.objects.new('CAM_ANIM_Target', None); C_LIGHT.objects.link(tgt)
+    tc = cam.constraints.new('TRACK_TO'); tc.target = tgt; tc.track_axis = 'TRACK_NEGATIVE_Z'; tc.up_axis = 'UP_Y'
+    p0 = Vector((18.5, -23.0, H(18.5, -23.0) + 3.8)); p1 = Vector((13.2, -16.8, H(13.2, -16.8) + 3.0))
+    t0 = Vector((1.0, 0.8, 4.4)); t1 = Vector((2.0, 0.0, 4.3))
+    for f, pc, tt in ((1, p0, t0), (NF, p1, t1)):
+        cam.location = pc; cam.keyframe_insert('location', frame=f); tgt.location = tt; tgt.keyframe_insert('location', frame=f)
+    scene.camera = cam
+    # water wheel: parent rim/spokes/paddles/hub to an axle empty, one turn per 9 s (overshot: downstream -Y side goes down)
+    axle = bpy.data.objects.new('Wheel_Axle_ANIM', None); C_ARCH.objects.link(axle); axle.location = (4.6, 0.35, 1.75)
+    bpy.context.view_layer.update()
+    for ob in list(C_ARCH.objects):
+        if ob.type == 'MESH' and ob.name.split('.')[0] in ('WheelRim', 'WheelSpoke', 'WheelPaddle', 'WheelHub'):
+            mw = ob.matrix_world.copy(); ob.parent = axle; ob.matrix_world = mw
+    axle.rotation_euler = (0, 0, 0); axle.keyframe_insert('rotation_euler', index=0, frame=1)
+    axle.rotation_euler = (2 * math.pi * args.anim / 9.0, 0, 0); axle.keyframe_insert('rotation_euler', index=0, frame=NF)
+    lin(axle)
+    # flowing water: slide the noise mapping of the stream (toward the camera) and of the falling sheet (downward)
+    for mname, sock_i, speed in (('NPR_StreamWater_v2', 1, 0.6 * 0.16), ('NPR_Mill_FallingWater', 2, -2.0 * 1.2)):
+        m = bpy.data.materials.get(mname)
+        if not m: continue
+        mp = next(n for n in m.node_tree.nodes if n.bl_idname == 'ShaderNodeMapping')
+        loc = mp.inputs['Location']
+        loc.default_value[sock_i] = 0.0; loc.keyframe_insert('default_value', frame=1)
+        loc.default_value[sock_i] = speed * args.anim; loc.keyframe_insert('default_value', frame=NF)
+        lin(m.node_tree)
+    # smoke drifts up and sideways with the breeze, clouds drift
+    for ob in scene.objects:
+        if ob.name.startswith('OvenSmoke'):
+            ob.keyframe_insert('location', frame=1); z = ob.location.z
+            ob.location = ob.location + Vector((0.25 * (z - 6) * 0.15 + 0.15, 0, 0.35)); ob.keyframe_insert('location', frame=NF); lin(ob)
+        elif ob.name.startswith('Cloud_'):
+            ob.keyframe_insert('location', frame=1); ob.location.x += 2.0 * args.anim; ob.keyframe_insert('location', frame=NF); lin(ob)
+
 # ================================================================ render
 r = scene.render
 r.engine = 'BLENDER_EEVEE'; r.resolution_x = args.res; r.resolution_y = int(args.res * 9 / 16); r.resolution_percentage = 100
@@ -245,4 +324,12 @@ if args.comp:
 if args.save:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.save), compress=True, relative_remap=True); print('SAVED', args.save)
 r.filepath = os.path.abspath(args.out or os.path.join(HERE, '..', '07_render', 'wip', 'cam_%s.png' % args.cam))
-bpy.ops.render.render(write_still=True); print('RENDERED', r.filepath)
+if args.anim > 0:      # frames -> PNG sequence (out = folder/prefix_), encoded to MP4 with ffmpeg afterwards
+    r.image_settings.file_format = 'PNG'
+    import time
+    def _pre(sc, *_): _pre.t = time.time()
+    def _post(sc, *_): print('FRAME %d %.1fs' % (sc.frame_current, time.time() - _pre.t), flush=True)
+    bpy.app.handlers.render_pre.append(_pre); bpy.app.handlers.render_post.append(_post)
+    bpy.ops.render.render(animation=True); print('RENDERED_ANIM', r.filepath)
+else:
+    bpy.ops.render.render(write_still=True); print('RENDERED', r.filepath)
